@@ -1,0 +1,84 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: attest
+          POSTGRES_PASSWORD: attest
+          POSTGRES_DB: attest
+        ports: ["5434:5432"]
+        options: >-
+          --health-cmd "pg_isready -U attest -d attest"
+          --health-interval 2s --health-timeout 2s --health-retries 30
+    env:
+      ATTEST_DATABASE_URL: postgresql+psycopg://attest:attest@localhost:5434/attest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: api deps
+        working-directory: apps/api
+        run: uv sync --frozen
+      - name: web deps
+        run: pnpm install --frozen-lockfile
+      - name: api lint
+        working-directory: apps/api
+        run: uv run ruff check .
+      - name: api types (strict)
+        working-directory: apps/api
+        run: uv run mypy
+      - name: migrations
+        working-directory: apps/api
+        run: uv run alembic upgrade head
+      - name: api tests (incl. db)
+        working-directory: apps/api
+        run: uv run pytest -q
+      - name: contract drift
+        run: pnpm --silent contracts:check
+      - name: web typecheck
+        run: pnpm --silent web:typecheck
+      - name: web build
+        run: pnpm --silent web:build
+
+  evals:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: api deps
+        working-directory: apps/api
+        run: uv sync --frozen
+      - name: two-band report (sealed holdout band included via CI key)
+        env:
+          ATTEST_HOLDOUT_KEY: ${{ secrets.ATTEST_HOLDOUT_KEY }}
+        run: ./evals.sh
+      - name: fail if holdout band silently absent in CI
+        run: |
+          python3 - <<'EOF'
+          import json, sys
+          r = json.load(open("apps/api/evals/report.json"))
+          if not r["sealed_included"]:
+              print("CI ran without the sealed holdout band — the ATTEST_HOLDOUT_KEY "
+                    "secret is missing. Sealed absence must be loud.", file=sys.stderr)
+              sys.exit(1)
+          EOF
+      - name: upload two-band report
+        uses: actions/upload-artifact@v4
+        with:
+          name: two-band-report
+          path: apps/api/evals/report.json
