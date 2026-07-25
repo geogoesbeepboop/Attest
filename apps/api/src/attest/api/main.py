@@ -6,7 +6,7 @@ from sse_starlette.sse import EventSourceResponse
 
 from attest import __version__
 from attest.config import settings
-from attest.events.envelope import SCHEMA_VERSION
+from attest.events.envelope import SCHEMA_VERSION, Envelope, heartbeat
 from attest.events.outbox import stream_envelopes
 
 app = FastAPI(
@@ -53,6 +53,13 @@ def close_status() -> CloseStatus:
         exceptions_open=0,
         signed_off=False,
     )
+
+
+@app.get("/v1/events/schema", response_model=Envelope)
+def events_schema() -> Envelope:
+    """The SSE feed's envelope, surfaced in OpenAPI so the generated TS client
+    carries the event schema — the frontend reducer types against this."""
+    return heartbeat()
 
 
 @app.get("/v1/events/stream")

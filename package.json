@@ -1,0 +1,10 @@
+{
+  "name": "attest",
+  "private": true,
+  "scripts": {
+    "contracts:generate": "pnpm --filter @attest/contracts generate",
+    "contracts:check": "pnpm --filter @attest/contracts check-drift",
+    "web:typecheck": "pnpm --filter web typecheck",
+    "web:build": "pnpm --filter web build"
+  }
+}
