@@ -142,13 +142,19 @@ def linkage(agency_code, budget_rows, spend_rows):
                    if r.get("agency_number") == agency_code}
 
     total = linked_bc = linked_cat = 0.0
+    by_category = defaultdict(lambda: [0.0, 0.0])   # spending_category -> [linked, total]
     for row in spend_rows:
         amt = dollars(row.get("check_amount"))
         total += amt
         bc = norm(row.get("budget_code"))
-        if bc and (bc in budget_codes or bc in budget_names
-                   or bc.split()[0] in budget_codes):
+        linked = bool(bc and (bc in budget_codes or bc in budget_names
+                              or bc.split()[0] in budget_codes))
+        if linked:
             linked_bc += amt
+        sc = norm(row.get("spending_category")) or "(none)"
+        by_category[sc][1] += amt
+        if linked:
+            by_category[sc][0] += amt
         cat = norm(row.get("expense_category"))
         if cat and (cat in object_names or cat in class_names):
             linked_cat += amt
@@ -159,6 +165,11 @@ def linkage(agency_code, budget_rows, spend_rows):
         "n_spend_rows": len(spend_rows),
         "n_budget_lines": sum(1 for r in budget_rows
                               if r.get("agency_number") == agency_code),
+        "by_spending_category": {
+            sc: {"coverage": (lk / tot if tot else 0.0), "dollars": tot}
+            for sc, (lk, tot) in sorted(by_category.items(),
+                                        key=lambda kv: -kv[1][1])
+        },
     }
 
 
@@ -212,6 +223,12 @@ def main():
                       f"{link['budget_code_coverage']:.1%}")
         report.append(f"Coverage at agency x expense-category name: "
                       f"{link['category_name_coverage']:.1%}")
+        report.append("Coverage by spending category (tests the capital-vs-"
+                      "expense hypothesis — expense flux should only be "
+                      "measured against expense-side categories):")
+        for sc, stats in link["by_spending_category"].items():
+            report.append(f"  - {sc}: {stats['coverage']:.1%} of "
+                          f"${stats['dollars']:,.0f}")
         circ = circularity(spend_rows)
         if circ:
             report.append(f"Oklahoma baseline: payee->category lookup accuracy "

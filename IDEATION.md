@@ -18,6 +18,50 @@ that the system cannot trace.
 
 ## 0. Status & decisions (updated 2026-07-25)
 
+**KILL TEST: PASSED (2026-07-25, run by George; verbatim output in
+`phase0/kill_test_report.md`). Contingency cleared — the build is on.** What the
+numbers decided, per the pre-committed rules:
+
+1. **The join mechanism is proven.** NYPD (056): 97.4% of $7.13B in FY2026 spend links
+   to budget lines at agency × budget_code. When the data is expense-shaped, the
+   linkage is near-total — the architecture's core assumption holds.
+2. **Flux grain locked: agency × budget_code**, joined on codes, with object-class
+   detail from the budget side. The expense-category *name* path is dead (≈8% both
+   agencies) — names don't crosswalk; codes do. No name-matching heuristics get built.
+3. **Parks (846) at 51.7% is a data-shape finding, not a failure of the mechanism.**
+   Working hypothesis: Parks spend is heavily capital (construction), and capital
+   spending doesn't map to the *expense* budget by design. `kill_test.py` now breaks
+   coverage down by `spending_category` to confirm; expense flux will be measured
+   against expense-side categories only, with capital spend routed to the capital
+   plan or explicitly excluded — surfaced on the audit page, never silently dropped.
+4. **Classification feature: CUT.** Oklahoma test fired exactly as pre-committed:
+   payee→category lookup hits 94.8% on Parks (100% payee overlap) — the label is
+   derivable from vendor identity, so LLM classification there would be circular
+   theater. The Exception Queue scopes to reconciliation + entity resolution. The cut
+   itself is a portfolio artifact: documented negative result, decided by data in
+   week zero instead of discovered in week six.
+
+Remaining Phase-0 work: re-run the per-category breakdown to confirm the Parks
+hypothesis, extend to 3–5 more agencies (mix of expense-heavy and capital-heavy),
+then freeze the data contracts + fact-store schema.
+
+**Why this product compounds with model progress instead of being obsoleted by it**
+(George's question, answered for the record): (a) *it consumes models rather than
+competing with them* — agents cite, never compute; the model is a swappable component
+behind the fact store, and Flightdeck's eval gates are literally the machinery for
+adopting each new model fast and safely (the demo's gate scene IS a model upgrade);
+(b) *the residual grows in our favor* — deterministic cascades handle what they can and
+agents only touch the residual, so each capability jump expands what the residual
+automation can absorb and drops COGS via routing; (c) *the judgment flywheel is ours* —
+every Exception Queue approval accumulates as labeled, domain-specific ground truth
+that no frontier model ships with; (d) *the binding constraint is institutional, not
+capability* — a CFO/auditor cannot act on unproven output no matter how smart the
+model; receipts are a structural requirement (SOX, examiners), and more-capable models
+generating more plausible output raise the premium on proof; (e) *the ledgers are the
+system of record* — receipts, evidence packs, findings, approvals are stateful and
+accumulate; models are stateless and interchangeable. The product is long model
+progress: better models make it cheaper and wider, and make its proof layer scarcer.
+
 **DECIDED: build the Attest Stack** — Attest as the workload core, wrapped in three named
 layers carried from ideation Rounds 2–4: **Warrant** (deny-by-default permission gateway,
 spending mandates, dual-auth, signed receipts), **Flightdeck** (golden datasets, CI eval
