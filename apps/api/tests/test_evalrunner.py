@@ -18,6 +18,7 @@ suite: t_guarantee
 band: guarantee
 signal: real
 provenance: authored
+no_corpus_reason: synthetic fixture, no underlying dataset
 dataset_version: "test.1"
 cases:
   - id: g1
@@ -32,6 +33,7 @@ suite: t_guarantee_broken
 band: guarantee
 signal: real
 provenance: authored
+no_corpus_reason: synthetic fixture, no underlying dataset
 dataset_version: "test.1"
 cases:
   - id: g-broken
@@ -46,6 +48,7 @@ suite: t_judgment
 band: judgment
 signal: mechanics
 provenance: authored
+no_corpus_reason: synthetic fixture, no underlying dataset
 dataset_version: "test.1"
 cases:
   - id: j1
@@ -60,6 +63,7 @@ suite: t_mechanics_judgment
 band: judgment
 signal: mechanics
 provenance: authored
+no_corpus_reason: synthetic fixture, no underlying dataset
 dataset_version: "test.1"
 cases:
   - id: j-tautology
@@ -74,6 +78,7 @@ suite: t_mechanics_guarantee
 band: guarantee
 signal: mechanics
 provenance: authored
+no_corpus_reason: synthetic fixture, no underlying dataset
 dataset_version: "test.1"
 cases:
   - id: g-mech-broken
@@ -305,6 +310,131 @@ def test_planted_missing_holdouts_dir_is_loud(tmp_path: Path) -> None:
     assert code == 1
 
 
+SIGNAL_INFLATED = """\
+suite: t_inflated
+band: judgment
+signal: real
+provenance: authored
+no_corpus_reason: synthetic fixture, no underlying dataset
+dataset_version: "test.1"
+cases:
+  - id: j-inflated
+    kind: recorded_route
+    question: q
+    recorded_route: same
+    expected_route: same
+"""
+
+GOLDEN_UNSCOPED_YEARS = """\
+suite: t_unscoped
+band: guarantee
+signal: real
+provenance: authored
+dataset_version: "test.1"
+corpus:
+  snapshot_id: "unsnapshotted:test"
+  agencies: ["999"]
+  scope: golden
+cases:
+  - id: g-unscoped
+    kind: span_verify
+    text: "x ⟦fact:a⟧5⟦/fact⟧"
+    facts: { a: "5" }
+    expect_verdicts: [verified]
+"""
+
+NO_CORPUS_AT_ALL = """\
+suite: t_silent
+band: guarantee
+signal: real
+provenance: authored
+dataset_version: "test.1"
+cases:
+  - id: g-silent
+    kind: span_verify
+    text: "x ⟦fact:a⟧5⟦/fact⟧"
+    facts: { a: "5" }
+    expect_verdicts: [verified]
+"""
+
+FAKE_SNAPSHOT_ID = """\
+suite: t_fake_snapshot
+band: guarantee
+signal: real
+provenance: authored
+dataset_version: "test.1"
+corpus:
+  snapshot_id: "pinned-abcdef123456"
+  fiscal_years: ["2024"]
+  agencies: ["999"]
+  scope: golden
+cases:
+  - id: g-fake
+    kind: span_verify
+    text: "x ⟦fact:a⟧5⟦/fact⟧"
+    facts: { a: "5" }
+    expect_verdicts: [verified]
+"""
+
+
+def test_planted_signal_inflation_blocks(tmp_path: Path) -> None:
+    """PLANTED FAILURE: signal is a property of the GRADER, not a claim a suite
+    can make about itself. Declaring `real` over a tautological grader would
+    resurrect the fabricated climbing mean this round exists to delete."""
+    code, _ = run(tmp_path, GOOD, SIGNAL_INFLATED)
+    assert code == 1
+
+
+def test_planted_suite_with_no_corpus_and_no_reason_blocks(tmp_path: Path) -> None:
+    """PLANTED FAILURE: silently having no corpus was the holdout-year check's
+    bypass — an agent hand-writing a case from sealed-year figures correctly
+    labels it `authored`, which took the unchecked path."""
+    code, _ = run(tmp_path, NO_CORPUS_AT_ALL)
+    assert code == 1
+
+
+def test_planted_corpus_without_fiscal_years_blocks(tmp_path: Path) -> None:
+    """PLANTED FAILURE: the year check only iterated declared years, so omitting
+    the list skipped it entirely while still looking scoped."""
+    code, _ = run(
+        tmp_path,
+        GOLDEN_UNSCOPED_YEARS,
+        manifest=make_manifest({"t_unscoped": "guarantee"}, 1, holdout_fiscal_years=["2026"]),
+    )
+    assert code == 1
+
+
+def test_planted_invented_snapshot_id_blocks(tmp_path: Path) -> None:
+    """PLANTED FAILURE: `max_unsnapshotted_suites: 0` — the first acceptance line
+    of the Phase-1a contract — must not be satisfiable by inventing a string that
+    merely lacks the sentinel prefix."""
+    code, _ = run(tmp_path, FAKE_SNAPSHOT_ID)
+    assert code == 1
+
+
+def test_red_run_is_never_recorded_as_a_gate(tmp_path: Path) -> None:
+    """PLANTED FAILURE: a manifest problem leaves bands.guarantee.pct at 100.0,
+    so a red run appended to history would be indistinguishable from a real gate
+    forever after — and `gate` is what M=3 promotion counts."""
+    history = tmp_path / "history.jsonl"
+    code, report = run(
+        tmp_path,
+        GOOD,
+        manifest=make_manifest({"t_guarantee": "guarantee", "t_vanished": "guarantee"}, 1),
+        argv_extra=["--record", "--history", str(history)],
+    )
+    assert code == 1
+    assert report["bands"]["guarantee"]["pct"] == 100.0  # the trap: still looks green
+    assert not history.exists(), "a failing run must never become a promotion gate"
+
+
+def test_green_run_is_recorded(tmp_path: Path) -> None:
+    history = tmp_path / "history.jsonl"
+    code, _ = run(tmp_path, GOOD, argv_extra=["--record", "--history", str(history)])
+    assert code == 0
+    assert len(history.read_text().strip().splitlines()) == 1
+
+
 def test_evalrunner_module_entrypoint(tmp_path: Path) -> None:
     """REGRESSION: evals.sh runs `python -m attest.flightdeck.evalrunner`, which
     loads the runner twice — once as __main__, once when a grader imports it
@@ -315,7 +445,7 @@ def test_evalrunner_module_entrypoint(tmp_path: Path) -> None:
     repo_api = Path(__file__).resolve().parents[1]
     proc = subprocess.run(
         [
-            sys.executable, "-m", "attest.flightdeck.evalrunner",
+            sys.executable, "-m", "attest.flightdeck",
             "--report", str(tmp_path / "report.json"),
             "--history", str(tmp_path / "history.jsonl"),
             "--delta", str(tmp_path / "delta.md"),

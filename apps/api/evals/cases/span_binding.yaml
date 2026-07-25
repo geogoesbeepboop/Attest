@@ -13,6 +13,9 @@ suite: span_binding
 band: guarantee
 signal: real
 provenance: authored
+no_corpus_reason: >-
+  Tests the span verifier's own behaviour on constructed strings. There is no
+  underlying dataset to pin, and therefore no holdout year to stray into.
 dataset_version: "2026-07-24.1"
 cases:
   - id: sb-golden-001

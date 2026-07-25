@@ -18,9 +18,19 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("plaintext", type=Path)
     ap.add_argument("out", type=Path)
-    ap.add_argument("--recipients", type=Path, default=Path("../../holdouts/recipients.txt"))
+    # Anchored to this file, not the CWD: a relative default silently resolves
+    # against wherever the command happened to run from, which is the same
+    # bug class that let the eval runner miss the holdouts directory entirely.
+    ap.add_argument(
+        "--recipients",
+        type=Path,
+        default=Path(__file__).resolve().parents[4] / "holdouts" / "recipients.txt",
+    )
     args = ap.parse_args(argv)
 
+    if not args.recipients.is_file():
+        print(f"recipients file not found: {args.recipients}", file=sys.stderr)
+        return 1
     recipients = [
         x25519.Recipient.from_str(line.strip())
         for line in args.recipients.read_text().splitlines()

@@ -460,44 +460,70 @@ def main(argv: list[str] | None = None) -> int:
             row = r.redacted()
             print(f"  {row['status'].upper()} {r.band}/{r.suite}/{row['case_id']}: {row['detail']}")
 
+    # The gate verdict is computed BEFORE anything is written to history. A run
+    # that exits nonzero must never be appended: `--record` defines one "gate"
+    # for the M-consecutive-gates promotion rule in AUTOMATION_BOUNDARY.md, and
+    # a manifest problem (vanished suite, empty sealed band, golden case in the
+    # holdout year) leaves bands.guarantee.pct at 100.0 — so a red run recorded
+    # as green would be indistinguishable from a real gate forever after.
+    verdict = _verdict(report, problems)
+
     record = evalhistory.RunRecord.from_report(
         gate_run_id=str(uuid.uuid4()),
         payload=payload,
         results=[r.redacted() for r in report.results],
         git_sha=_git("rev-parse", "HEAD"),
         git_dirty=bool(_git("status", "--porcelain")),
+        passed=verdict.ok,
+        problems=verdict.reasons,
     )
     baseline = evalhistory.load_last(args.history)
     delta = evalhistory.compare(baseline, record)
     print("\n" + evalhistory.summary_line(delta))
     args.delta.parent.mkdir(parents=True, exist_ok=True)
     args.delta.write_text(evalhistory.markdown(delta))
-    if args.record:
-        evalhistory.append(args.history, record)
-        print(f"recorded to {args.history} (counts as one gate for promotion)")
 
-    if problems:
-        for prob in problems:
-            print(f"MANIFEST: {prob}", file=sys.stderr)
-        return 1
-    pct_now = report.guarantee_pct()
-    if pct_now is None:
-        print(
-            "BAND 1 has no real cases — refusing to report green on an empty guarantee "
-            "band.",
-            file=sys.stderr,
+    if args.record:
+        if verdict.ok:
+            ratchet = evalhistory.ratchet_problems(baseline, record)
+            if ratchet:
+                verdict = _Verdict(False, list(ratchet))
+            else:
+                evalhistory.append(args.history, record)
+                print(f"recorded to {args.history} (counts as one gate for promotion)")
+        if not verdict.ok:
+            print(
+                "REFUSING TO RECORD a run that did not pass — a red run must never "
+                "count as a promotion gate.",
+                file=sys.stderr,
+            )
+
+    for reason in verdict.reasons:
+        print(reason, file=sys.stderr)
+    return 0 if verdict.ok else 1
+
+
+@dataclass(frozen=True)
+class _Verdict:
+    ok: bool
+    reasons: list[str]
+
+
+def _verdict(report: Report, problems: list[str]) -> _Verdict:
+    reasons = [f"MANIFEST: {p}" for p in problems]
+    pct = report.guarantee_pct()
+    if pct is None:
+        reasons.append(
+            "BAND 1 has no real cases — refusing to report green on an empty guarantee band."
         )
-        return 1
-    if pct_now < 100.0:
-        print("BAND 1 REGRESSION — blocking.", file=sys.stderr)
-        return 1
+    elif pct < 100.0:
+        reasons.append("BAND 1 REGRESSION — blocking.")
     # Signal governs aggregation, never gating: a MECHANICS guarantee case going
     # red means the runner itself is broken, which must block even though its
     # score is excluded from the reported percentage. Band 2 still never blocks.
     if any(not r.passed for r in report.band("guarantee", signal=Signal.MECHANICS)):
-        print("BAND 1 mechanics fixture failed — the runner is broken. Blocking.", file=sys.stderr)
-        return 1
-    return 0
+        reasons.append("BAND 1 mechanics fixture failed — the runner is broken. Blocking.")
+    return _Verdict(not reasons, reasons)
 
 
 if __name__ == "__main__":

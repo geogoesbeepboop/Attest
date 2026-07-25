@@ -17,7 +17,7 @@ from attest.core.coverage import (
     is_expense_side,
     normalize_category,
 )
-from attest.flightdeck.coveragegrader import load_breakdown
+from attest.flightdeck.coveragegrader import fixture_totals, load_breakdown
 
 FIXTURE = Path(__file__).resolve().parents[1] / "evals" / "fixtures" / (
     "kill_test_fy2026_coverage.yaml"
@@ -83,17 +83,39 @@ def test_capital_is_excluded_from_the_verdict_grain() -> None:
     assert b.expense_side_coverage > Decimal("0.99")
 
 
-@pytest.mark.parametrize(
-    ("agency", "expected_total"),
-    [("846", Decimal(1247876295)), ("056", Decimal(7131552900))],
-)
-def test_fixture_rows_sum_to_the_recorded_agency_total(
-    agency: str, expected_total: Decimal
-) -> None:
-    """Guards against a category row being dropped in an edit — which would
-    silently change every derived figure. Parks carries $1 of display-rounding
-    drift against the report's printed total ($1,247,876,294); NYPD is exact."""
-    assert load_breakdown(FIXTURE, agency).total_dollars == expected_total
+@pytest.mark.parametrize("agency", ["846", "056"])
+def test_fixture_rows_sum_to_the_REPORTED_agency_total(agency: str) -> None:
+    """Category exhaustiveness, anchored to the report's OWN printed total rather
+    than to a constant transcribed from the rows.
+
+    The distinction is the whole point: asserting the rows equal a hardcoded sum
+    of themselves passes even if a category is dropped and the constant updated
+    in the same edit. `reported_total_dollars` in the fixture comes from a
+    different line of the report ("total $1,247,876,294") than the per-category
+    breakdown, so it is an independent witness. $2 of slack absorbs display
+    rounding — Parks' rows sum to $1,247,876,295 against a printed
+    $1,247,876,294; NYPD is exact."""
+    entry = next(a for a in fixture_totals(FIXTURE)["agencies"] if a["agency_code"] == agency)
+    reported = Decimal(str(entry["reported_total_dollars"]))
+    derived = load_breakdown(FIXTURE, agency).total_dollars
+    assert abs(derived - reported) <= Decimal(2), (
+        f"agency {agency}: category rows sum to {derived} but the report printed "
+        f"{reported} — a category row was probably dropped"
+    )
+
+
+def test_normalize_rejects_missing_category_loudly() -> None:
+    """kill_test.py buckets a null spending_category as "(none)". With ~100
+    agencies in Phase 1a, null and blank categories will exist, and a blank
+    normalises to "" which is silently expense-side — it would land in the
+    denominator of the verdict figure without anyone choosing that."""
+    with pytest.raises(TypeError):
+        normalize_category(None)  # type: ignore[arg-type]
+    assert normalize_category("   ") == ""
+    assert is_expense_side(""), (
+        "blank categories currently count as expense-side; Phase 1a must decide this "
+        "deliberately rather than inherit it"
+    )
 
 
 def test_parks_recorded_rows_do_not_reproduce_the_reported_98_9() -> None:

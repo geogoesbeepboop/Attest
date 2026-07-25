@@ -364,6 +364,82 @@ manifest holdout-year enforcement (keep the prose).
 
 ---
 
+## As-built adjustments (from implementation + adversarial critic review)
+
+The critic pass found two blocking defects and several bypasses. Each is now
+code + a planted test; recorded here so this file stays the reference.
+
+- **`--record` appended before the gate decided.** A manifest problem (vanished
+  suite, empty sealed band, golden case in the holdout year) leaves
+  `bands.guarantee.pct` at 100.0, so a red run was appended to history looking
+  exactly like a green one — and a recorded run is what M=3 promotion counts.
+  The verdict is now computed first; a failing run is refused, loudly.
+- **`signal` was self-declared, so it could be inflated.** Demoting a suite to
+  `mechanics` could not hide a regression (gating ignores signal), but nothing
+  stopped a future suite declaring `real` over a tautological grader and
+  restoring the fabricated climbing mean. Signal is now derived from the grader
+  (`GRADER_SIGNAL`); a suite declaration that disagrees blocks.
+- **The ratchets were mirrors.** `test_manifest_is_exact` asserts the floors
+  *equal* today's counts, and equality is symmetric: delete four cases, edit two
+  manifest lines, stay green. Floors are now also compared against the last
+  recorded run (`evalhistory.ratchet_problems`), which is the only thing that
+  remembers what the suite used to be worth. Retirement stays legitimate but
+  requires editing history — a visible act.
+- **Holdout-year enforcement had two clean bypasses.** `corpus` was optional for
+  authored suites, and an agent hand-writing a case from sealed-year figures
+  correctly labels it `authored` — the unchecked path, and precisely the leak
+  the check claimed to catch. Also, an omitted `fiscal_years` skipped the check
+  while looking scoped. Now: exactly one of `corpus` / `no_corpus_reason` is
+  required, and `fiscal_years` must be non-empty.
+- **`snapshot_id` was a prefix test**, so `max_unsnapshotted_suites: 0` — the
+  first acceptance line of the Phase-1a contract — was satisfiable by inventing
+  a string without the sentinel. Now format-validated against decision 21.
+- **`reported_total_dollars` was dead data.** The `$2 slack` exhaustiveness
+  check this spec promised was implemented as an assertion against a constant
+  transcribed from the rows themselves — which passes even if a category is
+  dropped and the constant updated in the same edit. It now compares against the
+  report's independently-printed agency total.
+- **History reads were brittle and leaked a hill-climbing signal.** `from_json`
+  was `cls(**json.loads(line))`, so adding any field would hard-crash
+  `./evals.sh` for everyone (and the obvious fix — deleting the file — destroys
+  the M=3 count). Now schema-versioned and tolerant. Separately, a committed
+  per-case pass/fail *trajectory* for sealed cases is holdout feedback: diff two
+  runs, see which hashed ids flipped, hill-climb. Sealed rows are now dropped
+  from history entirely; aggregate counts remain.
+- **The `python -m` double-import was fixed by convention, not structure.**
+  Added `flightdeck/__main__.py` so the runner is never `__main__`; `evals.sh`
+  invokes `python -m attest.flightdeck`.
+- **`seal.py` had the same CWD-relative path bug** the runner did, with no
+  existence check. Anchored to the file and checked.
+
+Corrections to this spec's own text: `max_unsnapshotted_suites` shipped as `1`,
+not the `2` written above; the `flightdeck/tables.py` comment and the `seal.py`
+path sweep, both promised and initially skipped, are now delivered.
+
+## Known gap — carried, not closed
+
+**The sealed holdout must be re-sealed and only George can do it.**
+`holdouts/span_binding.holdout.age` was sealed under the pre-`signal` schema
+(`{suite, band, dataset_version, cases}`). With `signal`/`provenance` now
+required under `extra="forbid"`, it fails validation. The decrypt key IS a repo
+secret (set 2026-07-25T07:12), so **CI will decrypt it and go red** — while
+local runs stay green, because the sealed band only ever executes in CI.
+
+This is deliberately not papered over: adding schema defaults so a legacy sealed
+file quietly parses under assumed values would make it not a holdout. Coding
+sessions cannot fix it either, since doing so means reading the plaintext, which
+CLAUDE.md forbids. What this diff does instead is make the failure impossible to
+ship silently again — `tests/test_sealed_path.py` exercises the full sealed path
+against an ephemeral identity, including a legacy-schema case that must fail
+loudly.
+
+The fix, for George, from `apps/api/`:
+1. Decrypt the current holdout with the local key, outside the repo.
+2. Add `signal: real`, `provenance: sampled`, and a `corpus` block with
+   `scope: holdout`, `fiscal_years`, `agencies`.
+3. `uv run python -m attest.flightdeck.seal <plaintext> ../../holdouts/span_binding.holdout.age`
+4. Delete the plaintext; confirm CI's evals job is green.
+
 ## Verification
 
 1. `docker compose -f infra/docker-compose.yml up -d db && ./gate.sh` — green,
