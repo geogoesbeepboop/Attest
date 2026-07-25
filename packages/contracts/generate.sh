@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 OUT="${1:-src/schema.d.ts}"
-TMP_JSON="$(mktemp -t attest-openapi)"
+TMP_JSON="$(mktemp "${TMPDIR:-/tmp}/attest-openapi.XXXXXX")"
 trap 'rm -f "$TMP_JSON"' EXIT
 
 (cd ../../apps/api && uv run python -c "

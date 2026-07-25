@@ -4,7 +4,7 @@
 # "API and data contracts" a visible artifact instead of a claim.
 set -euo pipefail
 cd "$(dirname "$0")"
-FRESH="$(mktemp -t attest-schema).d.ts"
+FRESH="$(mktemp "${TMPDIR:-/tmp}/attest-schema.XXXXXX").d.ts"
 trap 'rm -f "$FRESH"' EXIT
 
 ./generate.sh "$FRESH" >/dev/null
