@@ -1,0 +1,55 @@
+# RECORDED GROUND TRUTH — Phase-0 kill test, Run 2, 2026-07-25.
+#
+# Source: phase0/kill_test_report.md (the curated report), which is itself the
+# ONLY surviving record of these measurements. No source data is cached in this
+# repo; kill_test.py refetches live and both the Socrata budget dataset and the
+# Checkbook NYC API are mutable. These rows CANNOT be reproduced. This file is
+# the record — treat an edit to it the way you would treat an edit to a signed
+# receipt.
+#
+# Transcribed verbatim: category names, dollar totals, and coverage rates
+# exactly as the report prints them. Coverage rates carry the report's 0.1pp
+# display precision, which is why the cases that consume them use a ±0.1pp
+# tolerance.
+#
+# Known open item (see the 2026-07-25 addendum in kill_test_report.md): these
+# Parks rows derive to 99.13% expense-side coverage, not the ~98.9% in the
+# report's prose. NYPD reconciles exactly. The eval cases pin the DERIVED value.
+snapshot_id: "unsnapshotted:phase0-killtest-2026-07-25"
+fiscal_year: "2026"
+agencies:
+  - agency_code: "846"
+    agency_name: Parks
+    reported_total_dollars: 1247876294   # report's own total; rows sum to …95 ($1 display drift)
+    categories:
+      - category: CAPITAL CONTRACTS
+        total_dollars: 597754529
+        coverage: "0.000"
+      - category: PAYROLL
+        total_dollars: 545879718
+        coverage: "0.995"
+      - category: CONTRACTS
+        total_dollars: 104024442
+        coverage: "0.972"
+      - category: OTHERS
+        total_dollars: 207831
+        coverage: "1.008"   # >100% is real: dollar-weighted with negative (refund) rows
+      - category: TRUST & AGENCY
+        total_dollars: 9775
+        coverage: "0.000"
+  - agency_code: "056"
+    agency_name: NYPD
+    reported_total_dollars: 7131552900
+    categories:
+      - category: PAYROLL
+        total_dollars: 6256236124
+        coverage: "1.000"
+      - category: CONTRACTS
+        total_dollars: 698636437
+        coverage: "0.979"
+      - category: CAPITAL CONTRACTS
+        total_dollars: 168974595
+        coverage: "0.005"
+      - category: OTHERS
+        total_dollars: 7705744
+        coverage: "1.001"

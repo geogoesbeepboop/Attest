@@ -133,6 +133,27 @@ code + tests, recorded here so the spec stays the reference:
   dev host); web gate = typecheck + build (ESLint deferred until a lint
   config earns its place).
 
+## Eval corpus scope & holdout doctrine (2026-07-25, eval-infra round)
+
+Landed in `docs/specs/2026-07-eval-infra-hardening.md`; recorded here because
+this file is the binding architecture reference. Decisions 17–22:
+
+| # | Decision | Rationale |
+|---|---|---|
+| 17 | **Signal split**: a suite is `signal: real` iff its grader's verdict depends on code or data OUTSIDE the case file; otherwise `mechanics`. Only real cases aggregate into a reported band score. Signal governs aggregation ONLY — a mechanics case still blocks Band 1 on failure | `routing_replay` compared two constants authored in the same file and the runner printed `mean=1.000`. A fabricated headline metric inside the eval layer is the exact failure the eval layer exists to catch. A mechanics fixture going red means the runner is broken, which must block hardest of all |
+| 18 | **Case provenance**: `authored` \| `recorded` \| `sampled`, with a manifest floor on non-authored guarantee cases that only ever ratchets up | Not synonyms: authored carries no distributional claim; recorded is a bug museum (biased toward known failures); sampled is drawn by a defined procedure from a defined snapshot and is the only kind supporting a statistical claim. Promotion precision is therefore measured over `sampled` holdout cases only |
+| 19 | **Band-1 case-authoring doctrine**: once live agents land, Band-1 cases are RECORDED pipeline outputs, not hand-authored strings. Hand-authored strings are L0 component tests | Today's `span_binding` cases prove the verifier detects what we planted. The guarantee we sell — no unbound numeric ever ships — is a property of the pipeline, not the regex |
+| 20 | **Run history is a committed JSONL** (`apps/api/evals/history.jsonl`), one line per run; `flightdeck.eval_runs` stays unwritten until Phase 1a has a deployed environment | The CI evals job has no Postgres service and Actions has no persistent DB, so a DB writer needs infra that does not exist. JSONL is durable, diffable, reviewable, works offline, and puts eval history in the same audit trail as the code — the product's own thesis applied to itself |
+| 21 | **`dataset_version` versions the CASE FILE; `snapshot_id` versions the DATA** — previously conflated. Format `{corpus}-fy{years}-{iso8601Z}-{sha256[:12]}` over a canonical manifest (per source: dataset id, publication_date, row count, sha256 of raw bytes), stored at `evals/snapshots/<id>.json` — manifest only, never the data | The budget dataset republishes ~3×/year and Checkbook is live. A case file that does not pin bytes is not reproducible, so its version string is decoration |
+| 22 | **Holdout axis = held-out fiscal year.** Golden FY2024–25 + FY2026 for agencies 846/056 only; sealed holdout FY2026 all other agencies; rotation on each year close | A random split is not a holdout when cases are near-duplicates. 846/056 FY2026 were published in `phase0/kill_test_report.md` before the seal existed, so sealing them would be theatre. FY2027 is in-progress and invalid for close semantics. See `holdouts/README.md` |
+
+Also recorded that round: the Phase-0 Parks expense-side figure (~98.9%) does not
+reconcile with the per-category rows the report itself prints (they derive
+99.13%; NYPD reconciles exactly at 99.79%). The verdict is unaffected — both are
+far above the 60% threshold — but the figure is not derivable from committed
+data. Open item carried into Phase 1a; eval case `cov-parks-fy2026-expense-side`
+pins the derived value so the definition stays falsifiable.
+
 ## Deliverables & steps
 
 ### 1. Documents (commit first — spec travels with the diff)

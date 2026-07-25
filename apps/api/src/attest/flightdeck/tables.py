@@ -37,6 +37,14 @@ outbox = Table(
 )
 
 # One row per eval case per gate run — the two-band report is a query over this.
+#
+# NOT WRITTEN YET (2026-07-25). Run history lives in the committed
+# apps/api/evals/history.jsonl instead: the CI evals job has no Postgres service
+# and Actions has no persistent database, so a DB writer would need hosted infra
+# that does not exist. This table awaits Phase 1a's deployed environment. It is
+# also missing a run-identity column — "M consecutive gates" is unqueryable from
+# it as shaped, which the JSONL's gate_run_id resolves. Do not add columns here
+# speculatively; when a writer lands, reshape it against what the JSONL learned.
 eval_runs = Table(
     "eval_runs",
     metadata,

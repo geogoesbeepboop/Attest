@@ -19,6 +19,11 @@ step "api: mypy (strict)"
 step "api: migrations to head"
 (cd apps/api && uv run alembic upgrade head)
 
+# tables.py is the declared source of truth and 0001 create_all's it wholesale,
+# so drift between the two was previously undetected.
+step "api: migration drift (alembic check)"
+(cd apps/api && uv run alembic check)
+
 step "api: pytest (all, incl. db-marked)"
 (cd apps/api && uv run pytest -q)
 

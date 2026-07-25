@@ -1,5 +1,11 @@
 # Phase 0 kill test report
 
+> **CURATED — hand-appended, never a script write target** (locked 2026-07-25).
+> `kill_test.py` writes timestamped runs to `phase0/runs/` and refuses `--out`
+> pointed here. This file is the *only* surviving record of the measured
+> numbers: no source data is cached in the repo and both APIs are live and
+> mutable, so an overwrite is unrecoverable. Append; never replace.
+
 Two runs by George on an open network, 2026-07-25. Output verbatim;
 interpretation and the decisions locked are in IDEATION.md §0.
 
@@ -36,6 +42,34 @@ Expense-side coverage (payroll + contracts + others): **~98.9% (Parks)** and
 - The occasional >100% figure is a dollar-weighted artifact of negative amounts
   (refunds/adjustments) in unlinked rows; noted for the audit page, immaterial
   to the verdict.
+
+### Addendum 2026-07-25 — the Parks expense-side figure does not reconcile (OPEN)
+
+Appended during the eval-infrastructure round, while turning this breakdown into
+the first real eval cases. Applying the script's own definition (`kill_test.py`
+`linkage`, excluding CAPITAL CONTRACTS + TRUST & AGENCY) to the Run-2 rows above:
+
+| Agency | Derived from the recorded rows | Prose above |
+|---|---|---|
+| NYPD (056) | **99.789%** | ~99.8% — reconciles exactly |
+| Parks (846) | **99.132%** | ~98.9% — **does not reconcile** |
+
+NYPD matching to three digits proves the method, which isolates Parks as the
+anomaly. The ~$1.5M gap is far outside display rounding: Parks payroll would
+need 99.22% coverage to yield 98.9%, not the 99.5% recorded above. Note also
+that the Run-2 block is a partial paste — it omits the script's own
+`EXPENSE-SIDE coverage` line — so `~98.9%` came from output not preserved in
+this repo, and cannot be re-derived (the script refetches live and the sources
+are mutable).
+
+**The verdict is unaffected.** Both agencies sit far above the 60% threshold and
+the capital-vs-expense hypothesis still holds on either figure; nothing decided
+in IDEATION §0 changes.
+
+**Status: open, carried into Phase 1a.** Eval case `cov-parks-fy2026-expense-side`
+pins the *derived* 99.13%, never the hand-typed 98.9%, so the definition stays
+falsifiable. Resolution comes from real ingested data in Phase 1a. Until then,
+prefer "≥99% expense-side, Parks" over the specific figure in external prose.
 
 ## Run 1 — original output
 

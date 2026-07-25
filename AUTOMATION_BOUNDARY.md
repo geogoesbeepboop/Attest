@@ -57,6 +57,21 @@ Tier 1) only when **all four** hold:
    N = 200, precision ≥ 98%, M = 3.** Per-task-type overrides scale with blast
    radius (see table below); overrides may only be stricter than or equal to
    the defaults for tasks whose failures are expensive to reverse.
+
+   **"Gate" is defined (2026-07-25): one run recorded in
+   `apps/api/evals/history.jsonl`** via `./evals.sh --record`. Recording is an
+   act of a session closing a contract and is committed with the evidence
+   packet; CI does not record, so pushes cannot inflate the count. M = 3 there-
+   fore means three consecutive contract closes. Before this, "gate" was
+   ambiguous — three CI runs of one commit? three merges? — and the rule was
+   literally unimplementable because no run history existed.
+
+   **Precision is measured over `provenance: sampled` holdout cases only**
+   (2026-07-25). `authored` cases carry no distributional claim, and `recorded`
+   cases are deliberately biased toward known failures — a precision figure over
+   either is not a statistic. Until a sampled holdout exists (Phase 1a draws
+   one), no task type can satisfy this clause, which is the correct fail-closed
+   state rather than a gap to work around.
 2. **Reversibility** — a tested compensating-action path exists.
 3. **Bounded blast radius** — per-action mandate caps configured in Warrant.
 4. **Governance** — a human in the controller role signs the expanded mandate in
