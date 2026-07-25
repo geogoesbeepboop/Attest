@@ -46,6 +46,36 @@ that the system cannot trace.
     surface, not a framework fight).
 12. **Hosting:** full corpus on Fly/Railway (~$5–15/mo) + Vercel free for web.
 
+**Eval-infra round (2026-07-25)** — full spec in
+`docs/specs/2026-07-eval-infra-hardening.md`:
+
+13. **Signal split:** a suite scores into a reported band only if its grader
+    depends on code or data outside the case file. Retired the tautological
+    `routing_replay` suite, which was printing a fabricated `mean=1.000`.
+    Mechanics cases still block on failure — signal governs aggregation, never
+    gating.
+14. **Case provenance** (`authored` / `recorded` / `sampled`) with a
+    non-authored floor in the manifest that only ratchets up. Promotion
+    precision is measured over `sampled` holdout cases only.
+15. **Run history is a committed JSONL**, one line per recorded run; a recorded
+    run is the definition of one "gate" for the M=3 promotion rule (previously
+    ambiguous and unimplementable). `flightdeck.eval_runs` stays unwritten until
+    Phase 1a has a deployed environment.
+16. **Holdout axis = held-out fiscal year:** golden FY2024–25 plus FY2026 for
+    agencies 846/056 (already published in `phase0/kill_test_report.md`, so
+    sealing them would be theatre); sealed holdout FY2026 for all other
+    agencies; rotation on each year close. Enforced by the runner.
+17. **`dataset_version` versions the case file; `snapshot_id` versions the
+    data** — previously conflated. Sources are live and mutable, so a case file
+    that does not pin bytes is not reproducible.
+18. **Open item:** the ~98.9% Parks expense-side figure quoted in §0.1 below
+    does not reconcile with the per-category rows `phase0/kill_test_report.md`
+    itself prints — they derive **99.13%**; NYPD reconciles exactly at 99.79%.
+    The kill-test verdict is unaffected (both far above the 60% threshold) but
+    the figure is not derivable from committed data. Prefer "≥99% expense-side,
+    Parks" in external prose until Phase 1a resolves it from real data. See the
+    2026-07-25 addendum in the report.
+
 ---
 
 ## 0.1 Prior status & decisions (ideation/Phase-0 era — predates §0's groundwork round; kept verbatim for the audit trail)
@@ -54,7 +84,9 @@ that the system cannot trace.
 output in `phase0/kill_test_report.md`).** The per-category breakdown confirmed the
 capital-vs-expense hypothesis exactly: Parks' gap is $597.8M of capital contracts at
 0.0% linkage (they map to the capital plan by design); expense-side coverage is ~98.9%
-(Parks) and ~99.8% (NYPD). Expense flux scopes to expense-side spending categories;
+(Parks — **see §0 item 18: this figure does not reconcile with the report's own
+per-category rows, which derive 99.13%; open item**) and ~99.8% (NYPD, reconciles
+exactly). Expense flux scopes to expense-side spending categories;
 capital is surfaced explicitly on the audit page, never silently dropped. What the
 numbers decided, per the pre-committed rules:
 

@@ -3,6 +3,11 @@ __pycache__/
 .venv/
 .env
 apps/api/evals/report.json
+apps/api/evals/delta.md
+# NOT ignored, deliberately: apps/api/evals/history.jsonl is the committed run
+# history. A recorded run is one "gate" for the M-consecutive-gates promotion
+# rule in AUTOMATION_BOUNDARY.md, so it belongs in the audit trail, not in
+# scratch space.
 node_modules/
 .next/
 *.tsbuildinfo

@@ -64,12 +64,27 @@ phase0/              closed kill-test script + report (historical)
 
 ```
 docker compose -f infra/docker-compose.yml up -d   # Postgres
-./gate.sh    # build gate: lint, types, fast tests, contract drift, web build
-./evals.sh   # Flightdeck: two-band report; holdout band only runs with CI key
+./gate.sh            # build gate: lint, types, migration drift, fast tests,
+                     #   contract drift, web build
+./evals.sh           # Flightdeck two-band report + delta vs last recorded run;
+                     #   holdout band only runs with the CI key
+./evals.sh --record  # append this run to evals/history.jsonl — ONE "gate" for
+                     #   the M-consecutive-gates promotion rule. Do this when
+                     #   closing a contract, and commit the line with the
+                     #   evidence packet. CI never records.
 ```
 
 Both gates must be green before declaring any task done. Bugs become eval cases
 before fixes (standing convention).
+
+**Eval-suite conventions** (see `docs/specs/2026-07-eval-infra-hardening.md`):
+every suite declares `signal` (only `real` suites aggregate into a reported
+score; `mechanics` still blocks on failure) and `provenance` (`authored` /
+`recorded` / `sampled` — only `sampled` supports a statistical claim). The
+manifest's `min_nonauthored_guarantee_cases` floor only ever ratchets up, and
+`tests/test_manifest_is_exact.py` makes adding or retiring a case a two-file
+diff on purpose. Sealed holdout = FY2026 minus agencies 846/056; never write a
+golden case into a reserved year.
 
 ## Standing conventions
 

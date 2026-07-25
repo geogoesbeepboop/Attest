@@ -22,19 +22,35 @@ Run from a machine with open internet (NOT the CC sandbox):
 
     python3 phase0/kill_test.py            # default: Parks (846) + Police (056)
     python3 phase0/kill_test.py 846 056 069 040   # any agency codes
+    python3 phase0/kill_test.py --out some/path.md
 
-Stdlib only. Writes phase0/kill_test_report.md and prints PASS/FAIL verdicts.
+Stdlib only. Prints PASS/FAIL verdicts and writes a timestamped run to
+phase0/runs/kill_test_<UTC>.md.
+
+OUTPUT POLICY (locked 2026-07-25). `phase0/kill_test_report.md` is a CURATED,
+hand-appended document and is NEVER a write target of this script. It is the
+only surviving record of the measured Run-1/Run-2 numbers — no source data is
+cached in the repo and both APIs are live and mutable, so an overwrite is
+unrecoverable. Runs land in phase0/runs/ under a timestamped name opened with
+mode "x", so a collision raises instead of clobbering. Raw runs are evidence:
+do not gitignore them.
+
 Budget data: Socrata mwzb-yiwb (Expense Budget, OMB). Spending data: Checkbook
 NYC API (sanctioned public API, XML over POST, 20k records/page).
 """
 
+import argparse
 import csv
 import io
 import json
-import sys
 import urllib.request
 import xml.etree.ElementTree as ET
 from collections import Counter, defaultdict
+from datetime import UTC, datetime
+from pathlib import Path
+
+CURATED_REPORT = Path(__file__).parent / "kill_test_report.md"
+RUNS_DIR = Path(__file__).parent / "runs"
 
 FY = "2026"
 SOCRATA_BUDGET = "https://data.cityofnewyork.us/resource/mwzb-yiwb.json"
@@ -208,8 +224,29 @@ def circularity(spend_rows):
             "payee_coverage": len(seen) / len(hold)}
 
 
+def resolve_out_path(explicit):
+    """Where this run is written. Never the curated report (see module docstring)."""
+    if explicit:
+        path = Path(explicit)
+        if path.resolve() == CURATED_REPORT.resolve():
+            raise SystemExit(
+                f"refusing to write {path}: that file is the curated, hand-appended "
+                "record of the measured runs and is never a write target. Omit --out "
+                "to land a timestamped run in phase0/runs/, then append by hand."
+            )
+        return path
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    return RUNS_DIR / f"kill_test_{stamp}.md"
+
+
 def main():
-    agencies = sys.argv[1:] or ["846", "056"]   # Parks, Police
+    ap = argparse.ArgumentParser(description="Phase 0 kill test (see module docstring).")
+    ap.add_argument("agencies", nargs="*", default=[], help="agency codes; default 846 056")
+    ap.add_argument("--out", default=None, help="output path; default phase0/runs/<timestamp>.md")
+    args = ap.parse_args()
+
+    out_path = resolve_out_path(args.out)
+    agencies = args.agencies or ["846", "056"]   # Parks, Police
     report = ["# Phase 0 kill test report", "",
               f"Fiscal year {FY}; agencies {', '.join(agencies)}.", ""]
     budget_rows = fetch_budget_rows(agencies)
@@ -263,9 +300,12 @@ def main():
                       "Grid Desk fallback (pre-committed).")
 
     out = "\n".join(report)
-    with open("phase0/kill_test_report.md", "w") as f:
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    # mode "x": a collision raises rather than silently replacing a prior run.
+    with open(out_path, "x") as f:
         f.write(out + "\n")
     print(out)
+    print(f"\n[run written to {out_path}]")
 
 
 if __name__ == "__main__":

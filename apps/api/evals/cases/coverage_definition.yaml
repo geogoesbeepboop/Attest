@@ -1,0 +1,104 @@
+# Band 1 — saturating guarantee, built on MEASURED data (the first cases in this
+# repo that are not strings we invented).
+#
+# What these pin: the DEFINITION of expense-side coverage in
+# `attest.core.coverage`, against the per-category rows the Phase-0 kill test
+# actually measured. Phase 1a rewrites this rollup as fact-store SQL; it will
+# produce the same CategoryCoverage rows and feed the same functions, so the
+# rewrite stays comparable to the number the kill test passed on. Without these,
+# a Phase-1a author normalising categories differently, or clamping coverage at
+# 100%, would silently change what "98.9% linkage" ever meant.
+#
+# What they do NOT pin: that Phase 1a re-derives the same per-category dollars
+# from raw source rows. That is a separate `recorded` case against a corpus
+# snapshot and it is Phase 1a's job.
+suite: coverage_definition
+band: guarantee
+signal: real
+provenance: recorded
+dataset_version: "2026-07-25.1"
+corpus:
+  # FY2026 is otherwise reserved for the sealed holdout. These two agencies are
+  # the standing exception: their figures were published in
+  # phase0/kill_test_report.md before the seal existed, so sealing them would be
+  # theatre. See holdouts/README.md.
+  snapshot_id: "unsnapshotted:phase0-killtest-2026-07-25"
+  fiscal_years: ["2026"]
+  agencies: ["846", "056"]
+  scope: golden
+cases:
+  # NYPD FIRST, deliberately: it reconciles with the report's prose to three
+  # digits (99.789% vs "~99.8%"), which is the proof that the definition
+  # implemented here is the same one the kill test ran. That is what licenses
+  # the Parks case below to contradict its own report.
+  - id: cov-nypd-fy2026-expense-side
+    kind: coverage_definition
+    fixture: ../fixtures/kill_test_fy2026_coverage.yaml
+    agency: "056"
+    assertion: expense_side_coverage
+    expect: "0.9979"
+    tolerance: "0.001"   # ±0.1pp — the fixture's rates carry 0.1pp display precision
+    provenance: recorded
+    source:
+      origin: phase0/kill_test_report.md Run 2 (Checkbook NYC + Socrata mwzb-yiwb, live fetch)
+      captured_at: "2026-07-25"
+      adjudicated_by: george
+
+  # The recorded rows derive to 99.13%. The report's prose says "~98.9%". The
+  # rows are the evidence and the prose is not, so this pins the DERIVED value.
+  # Do not "fix" this case to 98.9% — that number cannot be produced from
+  # anything committed to this repo (Parks payroll would have to be 99.22%, not
+  # the recorded 99.5%), and the discrepancy is a tracked open item for Phase 1a.
+  # See the 2026-07-25 addendum in phase0/kill_test_report.md.
+  - id: cov-parks-fy2026-expense-side
+    kind: coverage_definition
+    fixture: ../fixtures/kill_test_fy2026_coverage.yaml
+    agency: "846"
+    assertion: expense_side_coverage
+    expect: "0.9913"
+    tolerance: "0.001"
+    provenance: recorded
+    note: >-
+      Report prose says ~98.9%; recorded rows derive 99.13%. Verdict unaffected
+      (both far above the 60% threshold). Open item, resolved from real data in
+      Phase 1a.
+    source:
+      origin: phase0/kill_test_report.md Run 2 (Checkbook NYC + Socrata mwzb-yiwb, live fetch)
+      captured_at: "2026-07-25"
+      adjudicated_by: george
+
+  # The audit-page disclosure figure. Capital is routed OUT of expense flux and
+  # surfaced explicitly ("$597.8M capital — tracked against the capital plan"),
+  # never silently dropped, so the excluded total is part of the definition
+  # rather than a downstream nicety. Exact: capital 597,754,529 + trust 9,775.
+  - id: cov-parks-fy2026-excluded-dollars
+    kind: coverage_definition
+    fixture: ../fixtures/kill_test_fy2026_coverage.yaml
+    agency: "846"
+    assertion: excluded_dollars
+    expect: "597764304"
+    tolerance: "0"
+    provenance: recorded
+    source:
+      origin: phase0/kill_test_report.md Run 2
+      captured_at: "2026-07-25"
+      adjudicated_by: george
+
+  # Coverage is dollar-weighted and unlinked rows carry negative amounts
+  # (refunds/adjustments), so a category can legitimately exceed 100% — Parks
+  # OTHERS came in at 100.8%. This case exists to stop a well-meaning Phase-1a
+  # author from "fixing" it with LEAST(1.0, …) and silently changing the
+  # definition while every other case stays green.
+  - id: cov-others-over-100-not-clamped
+    kind: coverage_definition
+    fixture: ../fixtures/kill_test_fy2026_coverage.yaml
+    agency: "846"
+    assertion: category_coverage
+    category: OTHERS
+    expect: "1.008"
+    tolerance: "0.0005"
+    provenance: recorded
+    source:
+      origin: phase0/kill_test_report.md Run 2
+      captured_at: "2026-07-25"
+      adjudicated_by: george

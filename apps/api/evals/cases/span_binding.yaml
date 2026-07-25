@@ -2,8 +2,17 @@
 # These cases prove the VERIFIER catches what it claims (planted violations
 # must be detected); the score is pinned at 100% by construction and a model
 # upgrade must never move it.
+#
+# signal: real — the grader calls the actual verifier in attest.core.spans, so
+# the verdict depends on code outside this file. provenance: authored — a human
+# wrote both the input strings and the expectations, so these carry NO
+# distributional claim. They prove the verifier catches what we planted; they do
+# not prove the guarantee holds end-to-end. When live agents land, Band-1 cases
+# become RECORDED pipeline outputs and these stay as L0 component tests.
 suite: span_binding
 band: guarantee
+signal: real
+provenance: authored
 dataset_version: "2026-07-24.1"
 cases:
   - id: sb-golden-001

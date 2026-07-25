@@ -1,7 +1,40 @@
 # The anti-vacuous-green manifest: evals.sh fails if any expected suite is
-# absent, lands in the wrong band, or the guarantee band shrinks below the
-# committed minimum. Update this file IN THE SAME DIFF as any suite change.
+# absent, lands in the wrong band or signal, or the guarantee band shrinks below
+# the committed floors. Update this file IN THE SAME DIFF as any suite change —
+# tests/test_manifest_is_exact.py enforces that rather than trusting it.
 expected_suites:
-  span_binding: guarantee
-  routing_replay: judgment
-min_guarantee_cases: 5
+  span_binding:        {band: guarantee, signal: real}
+  coverage_definition: {band: guarantee, signal: real}
+
+# Runtime floor: catches a truncated load or a bad glob. The exact-count test
+# catches silent shrinkage at review time. Two mechanisms, two failure modes.
+min_guarantee_cases: 10
+
+# THE RATCHET. Cases we authored prove the component; cases from reality prove
+# the system. This floor only ever goes up. 0 -> 4 on 2026-07-25 when the
+# coverage_definition suite landed; Phase 1a raises it again with sampled cases
+# drawn from the corpus snapshot.
+min_nonauthored_guarantee_cases: 4
+
+# Checked only when the sealed band actually ran (CI with the decrypt key). An
+# empty decrypt must not pass as green.
+min_sealed_guarantee_cases: 1
+
+# Suites whose corpus is not yet pinned to a content-hashed snapshot. The
+# Phase-0 fixture is unsnapshotted by necessity — it predates the snapshot
+# pipeline and its sources are live and mutable. Ratchets to 0 in Phase 1a.
+max_unsnapshotted_suites: 1
+
+# The holdout axis (locked 2026-07-25): a held-out FISCAL YEAR. FY2026 closed
+# 2026-06-30 and is sealed; golden cases draw from FY2024-25. Enforced, not just
+# documented — straying a golden case into the sealed year is the one leak an
+# honest agent commits by accident.
+holdout_fiscal_years: ["2026"]
+holdout_year_exceptions:
+  - fy: "2026"
+    agencies: ["846", "056"]
+    why: >-
+      Parks and NYPD FY2026 figures were published in phase0/kill_test_report.md
+      before the seal existed and are already in every session's context.
+      Sealing them would be theatre; carving them out keeps the rest of FY2026
+      honest.

@@ -79,7 +79,18 @@ These answer parts of Q2/Q5/Q6/Q7/Q10 identically for all seven agents:
   orchestrator when it lands (Phase 2) — declared now so cards don't churn.
 - **Boundary tiers** (Q8). Autonomy per action follows `AUTOMATION_BOUNDARY.md`
   (binding): promotion at N=200 / ≥98% / M=3 defaults with per-task overrides;
-  error budget ≤0.5% via sampled audit; demotion automatic and fail-closed.
+  error budget ≤0.5% via sampled audit; demotion automatic and fail-closed. One
+  "gate" for M = one run recorded in `apps/api/evals/history.jsonl`, and the
+  precision figure is measured over `provenance: sampled` holdout cases only.
+- **Eval case provenance** (Q3, locked 2026-07-25). Every case declares
+  `authored` (a human wrote input and expectation — proves the component, no
+  distributional claim), `recorded` (captured from a real run or source, human-
+  adjudicated — a bug museum, biased toward known failures), or `sampled` (drawn
+  by a defined procedure from a defined corpus snapshot — the only kind that
+  supports a statistical claim). **Once an agent is live, its Band-1 cases are
+  recorded pipeline outputs, not hand-authored strings**; hand-authored strings
+  belong in L0 tests. Suites also declare `signal`: a score is only reported if
+  the grader depends on code or data outside the case file.
 
 ## Harness states (Q4 vocabulary shared by all cards)
 
