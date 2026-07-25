@@ -16,12 +16,28 @@ A session cannot fix this: re-sealing requires reading the plaintext, which
 CLAUDE.md forbids. It was also deliberately not papered over with schema
 defaults — a holdout that quietly parses under assumed values is not a holdout.
 
-From `apps/api/`:
-1. Decrypt the current holdout with the local key, **outside the repo**.
-2. Add `signal: real`, `provenance: sampled`, and a `corpus` block with
-   `scope: holdout`, `fiscal_years`, `agencies`.
-3. `uv run python -m attest.flightdeck.seal <plaintext> ../../holdouts/span_binding.holdout.age`
-4. Delete the plaintext; confirm CI's evals job is green.
+**The fix is three lines added to one YAML file, re-sealed.** Full copy-paste
+commands are in `docs/specs/2026-07-eval-infra-hardening.md` under "Known gap".
+In short: decrypt to `~/attest-holdout-tmp/` (outside the repo), add
+
+```yaml
+signal: real
+provenance: authored
+no_corpus_reason: tests the span verifier on constructed strings; no dataset to pin
+```
+
+re-seal over `holdouts/span_binding.holdout.age`, delete the plaintext, then
+verify locally with the key in the environment — do not wait for CI:
+
+```
+ATTEST_HOLDOUT_KEY="$(cat ~/.config/attest/holdout.key)" ./evals.sh
+```
+
+`provenance: authored` is the honest value: `holdouts/README.md` records that
+this suite was hand-written in the session that built the sealing mechanism. Do
+not write `sampled` — that claims a defined draw from a corpus snapshot, which
+is what `AUTOMATION_BOUNDARY.md` measures promotion precision over, and none
+exists yet. `sampled` would also force a `corpus` block with no honest values.
 
 `tests/test_sealed_path.py` now drives the full sealed path against an ephemeral
 identity, so this class of break cannot ship silently again.

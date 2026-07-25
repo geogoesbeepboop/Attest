@@ -433,12 +433,61 @@ ship silently again — `tests/test_sealed_path.py` exercises the full sealed pa
 against an ephemeral identity, including a legacy-schema case that must fail
 loudly.
 
-The fix, for George, from `apps/api/`:
-1. Decrypt the current holdout with the local key, outside the repo.
-2. Add `signal: real`, `provenance: sampled`, and a `corpus` block with
-   `scope: holdout`, `fiscal_years`, `agencies`.
-3. `uv run python -m attest.flightdeck.seal <plaintext> ../../holdouts/span_binding.holdout.age`
-4. Delete the plaintext; confirm CI's evals job is green.
+### The fix — for George only, copy-paste
+
+The whole repair is **three lines added to one YAML file, then re-sealed.** No
+schema change, no code change.
+
+**1. Decrypt to a scratch dir outside the repo.** There is no `age` binary on
+the dev host and no decrypt CLI in this repo, deliberately — a decrypt command
+sitting in `apps/api/` is one an agent can run. Use pyrage directly, from
+`apps/api/`:
+
+```bash
+mkdir -p ~/attest-holdout-tmp && uv run python -c "
+from pyrage import decrypt, x25519
+from pathlib import Path
+key = Path.home().joinpath('.config/attest/holdout.key').read_text().strip()
+data = decrypt(Path('../../holdouts/span_binding.holdout.age').read_bytes(),
+               [x25519.Identity.from_str(key)])
+Path.home().joinpath('attest-holdout-tmp/span_binding.yaml').write_bytes(data)
+print('decrypted to ~/attest-holdout-tmp/span_binding.yaml')"
+```
+
+**2. Add three lines** to `~/attest-holdout-tmp/span_binding.yaml`, next to the
+existing `suite:` / `band:` / `dataset_version:` keys:
+
+```yaml
+signal: real
+provenance: authored
+no_corpus_reason: tests the span verifier on constructed strings; no dataset to pin
+```
+
+`provenance: authored` is the honest value — `holdouts/README.md` records that
+this suite was hand-written in the same session that built the sealing
+mechanism. **Do not write `sampled`:** that asserts a defined draw from a corpus
+snapshot, which is exactly what `AUTOMATION_BOUNDARY.md` now measures promotion
+precision over, and no such draw exists until Phase 1a. It would also force a
+`corpus` block with no truthful values to put in it.
+
+**3. Re-seal over the existing file**, from `apps/api/`:
+
+```bash
+uv run python -m attest.flightdeck.seal ~/attest-holdout-tmp/span_binding.yaml ../../holdouts/span_binding.holdout.age
+```
+
+**4. Verify locally with the key — do not wait for CI**, from the repo root:
+
+```bash
+ATTEST_HOLDOUT_KEY="$(cat ~/.config/attest/holdout.key)" ./evals.sh
+```
+
+Expect `sealed_included` true and the sealed cases counted in Band 1, with no
+`holdout sealed — skipped` line. That is the same code path CI runs, so a green
+result here means a green result there.
+
+**5. Delete the plaintext:** `rm -rf ~/attest-holdout-tmp`, then commit the
+re-sealed `.age` file.
 
 ## Verification
 
