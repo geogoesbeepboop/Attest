@@ -16,6 +16,45 @@ that the system cannot trace.
 
 ---
 
+## 0. Status & decisions (updated 2026-07-25)
+
+**DECIDED: build the Attest Stack** — Attest as the workload core, wrapped in three named
+layers carried from ideation Rounds 2–4: **Warrant** (deny-by-default permission gateway,
+spending mandates, dual-auth, signed receipts), **Flightdeck** (golden datasets, CI eval
+gates, drift, cost-incurred ledger, postmortems), **Clearing** (x402-metered usage,
+double-entry billing ledger, refusal as unbilled). Decision is **contingent on the Phase-0
+kill tests passing** (`phase0/kill_test.py`). Grid Desk (energy shadow settlement) is the
+pre-committed fallback; Workpaper (federal single audits) is second fallback. Full round
+history lives on the ideation board artifact.
+
+Layer clarity settled in Round 4 — no layer "owns tracing"; one agent action fans into
+four trails: number provenance (core fact store), authorization (Warrant receipts),
+execution + cost-incurred (Flightdeck run ledger), usage + billing (Clearing). Flightdeck
+faces inward (is the agent good, what does it cost us — COGS); Clearing faces outward
+(was the customer billed exactly right — revenue). Their join is per-analysis gross
+margin. George's reframe, adopted: Clearing doubles as internal tooling for
+customer-facing teams — the usage/billing surface support and sales would actually use.
+
+**Live feasibility check (run 2026-07-25, from the ideation session):**
+
+| Source | Status | Evidence |
+|---|---|---|
+| Expense Budget `mwzb-yiwb` (Socrata) | ✅ live, updated 2026-07-08 | FY2026 rows pulled; full key grain confirmed: `agency_number` × `unit_appropriation_number` × `budget_code_number` × `object_class_number` × `object_code`, with adopted/modified/plan amounts |
+| Checkbook NYC API + data feeds | ✅ live, sanctioned | api-page documents POST-XML, 20k records/call, `records_from` paging; data-feeds tool serves CSV/XML per agency; Advanced Search filters spending by Department, Expense Category, **Budget Code** — so the spending→budget join key exists |
+| Expense Actuals `7yay-m4ae` + By-Funding `nrik-v7ws` | ✅ live | agency-level actuals (rounded to $000s) — the independent rollup-integrity check |
+| Financial Plan Statements – Obligation `hjjq-k984` | ✅ live, **monthly**, updated 2026-06-03 | new find: OMB's own monthly plan-vs-actual per agency — strengthens intra-year flux beyond the 3×/yr budget snapshots |
+| USAspending API | ✅ live | FY2026 Q3 data returning on `toptier_agencies` |
+
+**New risk found (now a Phase-0 question):** the Spending API returns expense category
+and department as *names* in observed samples, while the budget dataset keys on *codes* —
+the crosswalk (via Checkbook's Budget domain reference and/or budget-code join) is real
+work and is exactly what the kill-test coverage number quantifies. Bulk pulls are blocked
+from the ideation sandbox (egress policy), so the quantitative linkage number must come
+from running `phase0/kill_test.py` on an open network. Everything structural — access,
+keys, grains, update cadence — is verified.
+
+---
+
 ## 1. Why this direction, and why it survives every prior kill
 
 | Prior kill | Why Attest doesn't die the same way |
