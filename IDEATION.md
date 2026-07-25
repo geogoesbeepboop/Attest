@@ -45,6 +45,31 @@ customer-facing teams — the usage/billing surface support and sales would actu
 | Financial Plan Statements – Obligation `hjjq-k984` | ✅ live, **monthly**, updated 2026-06-03 | new find: OMB's own monthly plan-vs-actual per agency — strengthens intra-year flux beyond the 3×/yr budget snapshots |
 | USAspending API | ✅ live | FY2026 Q3 data returning on `toptier_agencies` |
 
+**Value thesis (George, 2026-07-25 — supersedes any framing that reads as "correctness
+is the goal"):** presenting provably-right numbers is the *floor*, not the goal. The goal
+is intelligence that drives decisions with direct bottom-line impact — at a scale and
+safety level impossible by feeding an LLM raw data and saying "fix this." Auditability is
+the *license to act*: nobody wires an unverified LLM claim into a money-moving decision;
+verified + permissioned + evaled output can actually be acted on. Product implications:
+
+- Every agent's output must terminate in a decision with dollars attached, not a report:
+  Recon → duplicate/overpayment recovery ($ recovered); Flux → mid-period overspend
+  drivers caught in time to reallocate ($ redirected); Policy → split-purchase /
+  threshold-gaming leakage ($ avoided + exposure closed); Entity Resolution → vendor
+  spend concentration ($ negotiation leverage); close automation → days-to-close cut
+  (cost + decision cadence).
+- New surface, small build: a **Findings Ledger** — every confirmed exception/insight
+  carries an estimated dollar impact and a disposition (recovered / avoided /
+  reallocated / accepted-with-reason), so the platform reports "value surfaced this
+  period: $X across N findings" with the same rigor as its eval scores. The demo close
+  changes accordingly: not just "provable end to end" but "the fleet surfaced $X this
+  period — here are the receipts."
+- The "why not just an LLM" answer, stated once: millions of rows don't fit a context
+  window; arithmetic can't be trusted unverified; raw models can't be safely permitted
+  to act; upgrades can't be safely shipped without evals; decisions can't be defended
+  without a trail. The four subsystems exist to convert model capability into decisions
+  a CFO will sign.
+
 **New risk found (now a Phase-0 question):** the Spending API returns expense category
 and department as *names* in observed samples, while the budget dataset keys on *codes* —
 the crosswalk (via Checkbook's Budget domain reference and/or budget-code join) is real
