@@ -1,0 +1,65 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: api deps
+        working-directory: apps/api
+        run: uv sync --frozen
+      - name: web deps
+        run: pnpm install --frozen-lockfile
+      # One definition of green: CI runs the same gate developers run.
+      - name: gate
+        run: ./gate.sh
+      - name: planted contract drift must be caught
+        run: |
+          cp packages/contracts/src/schema.d.ts /tmp/schema.bak
+          echo "// planted-drift" >> packages/contracts/src/schema.d.ts
+          if pnpm --silent contracts:check; then
+            echo "drift gate failed to catch a planted mutation" >&2; exit 1
+          fi
+          mv /tmp/schema.bak packages/contracts/src/schema.d.ts
+          pnpm --silent contracts:check
+
+  evals:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: api deps
+        working-directory: apps/api
+        run: uv sync --frozen
+      - name: two-band report (sealed holdout band included via CI key)
+        env:
+          ATTEST_HOLDOUT_KEY: ${{ secrets.ATTEST_HOLDOUT_KEY }}
+        run: ./evals.sh
+      - name: fail if holdout band silently absent in CI
+        run: |
+          python3 - <<'EOF'
+          import json, sys
+          r = json.load(open("apps/api/evals/report.json"))
+          if not r["sealed_included"]:
+              print("CI ran without the sealed holdout band — the ATTEST_HOLDOUT_KEY "
+                    "secret is missing. Sealed absence must be loud.", file=sys.stderr)
+              sys.exit(1)
+          EOF
+      - name: upload two-band report (sealed rows redacted by the runner)
+        uses: actions/upload-artifact@v4
+        with:
+          name: two-band-report
+          path: apps/api/evals/report.json

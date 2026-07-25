@@ -1,0 +1,20 @@
+{
+  "name": "@attest/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "description": "TS types generated from the FastAPI OpenAPI schema. NEVER hand-edited — regenerate with `pnpm generate` after any API change; gate.sh fails on drift.",
+  "types": "./src/schema.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/schema.d.ts"
+    }
+  },
+  "scripts": {
+    "generate": "./generate.sh src/schema.d.ts",
+    "check-drift": "./check-drift.sh"
+  },
+  "devDependencies": {
+    "openapi-typescript": "^7.13.0",
+    "typescript": "^5.6.0"
+  }
+}

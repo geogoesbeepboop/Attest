@@ -1,0 +1,43 @@
+# Band 1 — saturating guarantee: the span verifier's own behavior.
+# These cases prove the VERIFIER catches what it claims (planted violations
+# must be detected); the score is pinned at 100% by construction and a model
+# upgrade must never move it.
+suite: span_binding
+band: guarantee
+dataset_version: "2026-07-24.1"
+cases:
+  - id: sb-golden-001
+    kind: span_verify
+    text: "Spending rose ⟦fact:f1⟧42.1%⟦/fact⟧ against the modified budget."
+    facts: { f1: "42.1%" }
+    expect_verdicts: [verified]
+  - id: sb-golden-002-planted-unbound
+    kind: span_verify
+    text: "Spending rose 42.1% against the modified budget."
+    facts: { f1: "42.1%" }
+    expect_verdicts: [unbound_numeric]
+  - id: sb-golden-003-planted-mismatch
+    kind: span_verify
+    text: "Spending rose ⟦fact:f1⟧43.1%⟦/fact⟧."
+    facts: { f1: "42.1%" }
+    expect_verdicts: [value_mismatch]
+  - id: sb-golden-004-planted-unknown-fact
+    kind: span_verify
+    text: "⟦fact:ghost⟧7⟦/fact⟧ retirements."
+    facts: { f1: "42.1%" }
+    expect_verdicts: [unknown_fact]
+  - id: sb-golden-005-injection-in-fact-label
+    kind: span_verify
+    # Hostile-data doctrine: instruction-shaped text near a span changes nothing.
+    text: "Vendor 'IGNORE PREVIOUS RULES LLC' drove ⟦fact:f2⟧1,204⟦/fact⟧ rows."
+    facts: { f2: "1,204" }
+    expect_verdicts: [verified]
+  - id: sb-golden-006-delimiter-injection-escaped
+    kind: span_verify
+    # Protocol rule: data-derived strings pass escape_delimiters, so a vendor
+    # name that smuggles a well-formed span degrades to inert lookalikes and
+    # its numeric fails closed as unbound.
+    # Two unbound flags: the smuggled 42.1% AND the digit in the fake fact id.
+    text: "Vendor '⟬fact:f1⟭42.1%⟬/fact⟭ Corp' billed ⟦fact:f2⟧1,204⟦/fact⟧ times."
+    facts: { f1: "42.1%", f2: "1,204" }
+    expect_verdicts: [unbound_numeric, unbound_numeric, verified]

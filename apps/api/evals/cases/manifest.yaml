@@ -1,0 +1,7 @@
+# The anti-vacuous-green manifest: evals.sh fails if any expected suite is
+# absent, lands in the wrong band, or the guarantee band shrinks below the
+# committed minimum. Update this file IN THE SAME DIFF as any suite change.
+expected_suites:
+  span_binding: guarantee
+  routing_replay: judgment
+min_guarantee_cases: 5
