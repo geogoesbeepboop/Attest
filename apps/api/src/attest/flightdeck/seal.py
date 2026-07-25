@@ -13,19 +13,20 @@ from pathlib import Path
 from pyrage import encrypt as age_encrypt
 from pyrage import x25519
 
+# Anchored to this file, not the CWD. A CWD-relative default silently resolved
+# against wherever the command happened to run from — the same bug class that
+# let the eval runner miss the holdouts directory entirely. The index is
+# load-bearing and was wrong once: seal.py sits at
+# <repo>/apps/api/src/attest/flightdeck/, so the repo root is parents[5].
+# tests/test_seal.py pins it, because this is a path only a human ever runs.
+DEFAULT_RECIPIENTS = Path(__file__).resolve().parents[5] / "holdouts" / "recipients.txt"
+
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("plaintext", type=Path)
     ap.add_argument("out", type=Path)
-    # Anchored to this file, not the CWD: a relative default silently resolves
-    # against wherever the command happened to run from, which is the same
-    # bug class that let the eval runner miss the holdouts directory entirely.
-    ap.add_argument(
-        "--recipients",
-        type=Path,
-        default=Path(__file__).resolve().parents[4] / "holdouts" / "recipients.txt",
-    )
+    ap.add_argument("--recipients", type=Path, default=DEFAULT_RECIPIENTS)
     args = ap.parse_args(argv)
 
     if not args.recipients.is_file():
