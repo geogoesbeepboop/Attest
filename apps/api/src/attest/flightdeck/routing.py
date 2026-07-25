@@ -12,6 +12,9 @@ from dataclasses import dataclass
 ROUTING_VERSION = "2026-07-24.1"
 
 SMALL = "claude-haiku-4-5-20251001"
+# Anthropic publishes claude-sonnet-5 as an undated id; Q3 pinning is completed
+# at runtime by recording the API's resolved model version on each model-call
+# ledger event (Phase 2). Until then this string + ROUTING_VERSION is the pin.
 FRONTIER = "claude-sonnet-5"
 
 

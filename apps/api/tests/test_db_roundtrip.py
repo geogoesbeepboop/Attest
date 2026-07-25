@@ -23,11 +23,14 @@ def test_denied_receipt_persists(db_engine: sqlalchemy.Engine) -> None:
     run_id = uuid.uuid4()
     decision = WarrantPolicy().check("scout", Scope.MEMOS_WRITE)
     assert not decision.allowed
-    PgReceiptSink().write(build_receipt(run_id, "write_memo", decision, {"body": "x"}))
+    PgReceiptSink().write(
+        build_receipt(run_id, "write_memo", decision, {"body": "x"}, seq=1, prev_signature=None)
+    )
     with db_engine.connect() as c:
         row = c.execute(select(receipts).where(receipts.c.run_id == run_id)).one()
     assert row.allowed is False
     assert row.agent == "scout"
+    assert row.seq == 1
 
 
 def test_ledger_append_also_writes_outbox_envelope(db_engine: sqlalchemy.Engine) -> None:

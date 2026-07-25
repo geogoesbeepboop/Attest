@@ -23,15 +23,16 @@ events = Table(
     schema="run_ledger",
 )
 
-# Transactional outbox for the public SSE feed: the ledger writer appends here in
-# the same transaction; the SSE poller publishes and stamps published_at.
+# Transactional outbox for the public SSE feed: the ledger writer appends here
+# in the same transaction. Consumption is broadcast — every SSE connection
+# reads by its own id cursor (Last-Event-ID resume); rows are never mutated on
+# read and are retained by age (Phase 1 housekeeping job).
 outbox = Table(
     "outbox",
     metadata,
     Column("id", BigInteger, primary_key=True, autoincrement=True),
     Column("envelope", JSONB, nullable=False),
     Column("created_at", DateTime(timezone=True), server_default=func.now(), nullable=False),
-    Column("published_at", DateTime(timezone=True)),
     schema="run_ledger",
 )
 

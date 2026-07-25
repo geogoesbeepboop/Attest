@@ -99,6 +99,40 @@ drift (planted failure test proves it).
 | 15 | Events: run-ledger outbox → single SSE endpoint, versioned envelope (`type`, `schema_version`, `run_id`, payload) | UI reducer is first consumer of the public event schema |
 | 16 | Model routing table config-versioned in Flightdeck (small = adjudication/routing; frontier = synthesis); per-run budgets (tokens/spend/wall-clock/retries) declared in anatomy cards, enforced by harness, breach → escalation state | Anatomy Q3 + Q9 answerable per run |
 
+## As-built adjustments (2026-07-25, from build + adversarial critic review)
+
+Implementation and a fresh-context critic pass taught us these; each is now
+code + tests, recorded here so the spec stays the reference:
+
+- **SSE consumption is broadcast, not competing-consumer:** each connection
+  reads the outbox by its own id cursor with `Last-Event-ID` resume; rows are
+  never claimed/mutated on read (the first design's `published_at` stamp meant
+  two clients would each see half the feed). Retention by age, Phase 1.
+- **Receipts are per-run hash chains:** `seq` + `prev_signature` live inside
+  the signed payload, so intra-run deletion/reordering breaks `verify_chain`.
+  Unknown-tool attempts (the injection case) receipt as scope `<unknown>` —
+  every dispatch receipts, no exceptions. A receipt attests authorization;
+  execution lands on the run ledger.
+- **Loop failure semantics:** a raising step retries up to `max_retries`
+  (each attempt ledgered), then transitions to terminal `FAILED` and
+  re-raises — no dangling non-terminal runs. Concurrency ceilings bind the
+  Phase-2 batch orchestrator, not the single-run loop.
+- **Anti-vacuous eval gate:** `evals/cases/manifest.yaml` pins expected suites
+  and a minimum guarantee-case count; an empty or missing Band 1 fails loudly
+  instead of scoring 100%. Sealed case rows are redacted (hashed ids, no
+  expected/actual detail) in the uploaded report so CI artifacts don't leak
+  holdout content.
+- **Span protocol delimiter rule (binding):** all data-derived strings pass
+  `escape_delimiters` before entering prompts/output; smuggled spans degrade
+  to inert lookalikes whose numerics fail closed. Golden case added.
+- **Import-lint hardened:** resolves relative imports, flags dynamic import
+  machinery, and is itself proven against planted violations.
+- **CI runs `./gate.sh` verbatim** (one definition of green) plus a planted
+  contract-drift step that must fail; holdout encryption is age via pyrage
+  (no sops binary dependency); local Postgres on port 5434 (5433 taken on the
+  dev host); web gate = typecheck + build (ESLint deferred until a lint
+  config earns its place).
+
 ## Deliverables & steps
 
 ### 1. Documents (commit first — spec travels with the diff)

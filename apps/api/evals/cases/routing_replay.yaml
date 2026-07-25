@@ -1,6 +1,10 @@
 # Band 2 — climbing judgment metric (skeleton form: L1 replay of recorded
 # routes; live routing accuracy arrives with Scout in Phase 4). Reported as a
 # score; never pinned.
+#
+# MECHANICS DEMO ONLY: recorded_route and expected_route are both authored
+# here, so this score is proof the runner reports Band 2 correctly — not
+# signal about any model. Real recorded outputs replace these in Phase 4.
 suite: routing_replay
 band: judgment
 dataset_version: "2026-07-24.1"

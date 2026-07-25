@@ -48,7 +48,7 @@ that the system cannot trace.
 
 ---
 
-## 0.1 Status & decisions (updated 2026-07-25)
+## 0.1 Prior status & decisions (ideation/Phase-0 era — predates §0's groundwork round; kept verbatim for the audit trail)
 
 **KILL TEST: PASSED — and CLOSED by run 2 (2026-07-25, both runs by George; verbatim
 output in `phase0/kill_test_report.md`).** The per-category breakdown confirmed the

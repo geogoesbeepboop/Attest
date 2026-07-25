@@ -3,13 +3,14 @@ action gate owns authorization; these planted failures prove the gate catches
 what it claims to catch)."""
 
 import uuid
+from dataclasses import replace
 
 import pytest
 
-from attest.agents.harness.broker import ToolBroker, ToolDenied
+from attest.agents.harness.broker import UNKNOWN_SCOPE, ToolBroker, ToolDenied
 from attest.agents.harness.tools import Tool
 from attest.warrant.policy import WarrantPolicy
-from attest.warrant.receipts import InMemoryReceiptSink, verify_receipt
+from attest.warrant.receipts import InMemoryReceiptSink, verify_chain, verify_receipt
 from attest.warrant.scopes import GRANTED, RESERVED, Scope
 
 RUN = uuid.uuid4()
@@ -53,14 +54,19 @@ def test_unknown_agent_denied_by_default() -> None:
     assert sink.receipts[0].allowed is False
 
 
-def test_unknown_tool_denied_by_default() -> None:
+def test_unknown_tool_denied_and_receipted() -> None:
+    """The injection case (hostile-data doctrine): a prompt-injected model
+    emitting `transfer_funds` is the most audit-worthy event in the system —
+    it must leave a receipt, scope '<unknown>', allowed=false."""
     sink = InMemoryReceiptSink()
     with pytest.raises(ToolDenied):
         make_broker(sink).dispatch("flux", RUN, "transfer_funds", {"amount": 1})
-    # Unknown tool has no scope to receipt against; the denial surfaces as an
-    # exception. No receipt row is a deliberate choice documented here: there
-    # is no scope to attribute. The ledger still records the failed step.
-    assert sink.receipts == []
+    assert len(sink.receipts) == 1
+    r = sink.receipts[0]
+    assert r.allowed is False
+    assert r.scope == UNKNOWN_SCOPE
+    assert r.tool == "transfer_funds"
+    assert verify_receipt(r)
 
 
 def test_copilot_scopes_reserved_not_granted() -> None:
@@ -73,18 +79,29 @@ def test_copilot_scopes_reserved_not_granted() -> None:
         make_broker(sink).dispatch("close-copilot", RUN, "read_facts", {})
 
 
-def test_receipt_signature_detects_tampering() -> None:
+def test_receipt_signature_detects_field_tampering() -> None:
     sink = InMemoryReceiptSink()
     make_broker(sink).dispatch("flux", RUN, "write_memo", {"body": "x"})
     r = sink.receipts[0]
-    forged = type(r)(
-        run_id=r.run_id,
-        agent="scout",  # tampered
-        tool=r.tool,
-        scope=r.scope,
-        allowed=r.allowed,
-        reason=r.reason,
-        args_digest=r.args_digest,
-        signature=r.signature,
-    )
-    assert not verify_receipt(forged)
+    assert not verify_receipt(replace(r, agent="scout"))
+    assert not verify_receipt(replace(r, reason="rewritten rationale"))
+    assert not verify_receipt(replace(r, seq=r.seq + 1))
+
+
+def test_receipt_chain_detects_deletion_and_reorder() -> None:
+    """A run's receipts are a hash chain: dropping or swapping a middle
+    receipt breaks verify_chain even though each row still self-verifies."""
+    sink = InMemoryReceiptSink()
+    broker = make_broker(sink)
+    run = uuid.uuid4()
+    broker.dispatch("flux", run, "read_facts", {})
+    with pytest.raises(ToolDenied):
+        broker.dispatch("flux", run, "transfer_funds", {})  # the denial is link 2
+    broker.dispatch("flux", run, "write_memo", {"body": "x"})
+
+    chain = sink.receipts
+    assert len(chain) == 3
+    assert verify_chain(chain)
+    assert not verify_chain([chain[0], chain[2]])  # deletion detected
+    assert not verify_chain([chain[1], chain[0], chain[2]])  # reorder detected
+    assert all(verify_receipt(r) for r in chain)  # ...though each row is valid

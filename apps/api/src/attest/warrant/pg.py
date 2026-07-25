@@ -17,6 +17,8 @@ class PgReceiptSink:
                     allowed=receipt.allowed,
                     reason=receipt.reason,
                     args_digest=receipt.args_digest,
+                    seq=receipt.seq,
+                    prev_signature=receipt.prev_signature,
                     signature=receipt.signature,
                     meta={},
                 )

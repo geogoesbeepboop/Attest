@@ -8,8 +8,10 @@ from attest.flightdeck.tables import events, outbox
 
 class PgLedgerWriter:
     """Appends the ledger event and its public envelope in ONE transaction —
-    the outbox pattern is what makes the SSE feed trustworthy: no event on the
-    feed that isn't on the ledger, and vice versa."""
+    the outbox pattern guarantees no envelope reaches the feed without its
+    ledger row (and none is skipped on write). Delivery to any given client is
+    the cursor contract in events/outbox.py: every connection replays every
+    row after its cursor."""
 
     def append(self, event: LedgerEvent) -> None:
         env = Envelope.from_ledger(event)

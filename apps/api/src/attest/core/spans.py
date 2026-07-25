@@ -8,6 +8,14 @@ rendered value is a violation. The verifier fails closed: no verdict, no ship.
 This module is the deterministic owner of that guarantee (anatomy §2: runtime
 authority stays deterministic). Full fact-store-backed verification lands in
 Phase 2; the protocol, parser, and verdict types are binding now.
+
+PROTOCOL RULE — delimiter escaping (binding, locked 2026-07-25): the span
+delimiters ⟦⟧ are reserved to the emitter. Every data-derived string (vendor
+names, memo text, fact labels — attacker-writable under the hostile-data
+doctrine) MUST pass `escape_delimiters` before entering any prompt or
+assembled output; otherwise data containing a well-formed span would verify as
+if the emitter had bound it. Escaped delimiters render as visually similar
+brackets and any numerics inside them fail closed as unbound.
 """
 
 import re
@@ -70,3 +78,11 @@ def verify_spans(text: str, lookup: FactLookup) -> list[SpanVerdict]:
 
 def violations(verdicts: list[SpanVerdict]) -> list[SpanVerdict]:
     return [v for v in verdicts if v.verdict is not Verdict.VERIFIED]
+
+
+def escape_delimiters(data: str) -> str:
+    """Neutralize span delimiters in attacker-writable strings before they
+    reach a prompt or output assembly. ⟬⟭ are lookalikes with no protocol
+    meaning, so a smuggled span degrades to inert text whose numerics are
+    flagged as unbound (fail closed)."""
+    return data.replace("⟦", "⟬").replace("⟧", "⟭")

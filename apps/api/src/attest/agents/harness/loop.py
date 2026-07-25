@@ -2,8 +2,11 @@
 the model only ever appears inside the injected `decide` callable.
 
 Budget ceilings are enforced here (anatomy Q9): hitting any ceiling transitions
-the run to ESCALATED(budget) — never a silent truncation. Every state
-transition appends to the run ledger (anatomy Q10)."""
+the run to ESCALATED(budget) — never a silent truncation. A step that raises is
+retried up to `max_retries`, then transitions the run to FAILED and re-raises —
+every path to termination leaves a terminal ledger event (anatomy Q10/Q12).
+Concurrency ceilings on anatomy cards bind the batch orchestrator (Phase 2),
+not this single-run loop."""
 
 import time
 import uuid
@@ -13,6 +16,7 @@ from typing import Any
 
 from attest.agents.harness.states import TERMINAL_STATES, EscalationReason, RunState
 from attest.flightdeck.ledger import LedgerEvent, LedgerWriter
+from attest.flightdeck.routing import ROUTING_VERSION
 
 
 @dataclass(frozen=True)
@@ -62,6 +66,9 @@ class AgentRun:
 
     def _append(self, event_type: str, payload: dict[str, Any]) -> None:
         self._seq += 1
+        # model_id/prompt_hash populate on model-call events once live agents
+        # land (Phase 2); routing_version is stamped on every event now so any
+        # run is attributable to a routing-table version from the ledger alone.
         self._ledger.append(
             LedgerEvent(
                 run_id=self.run_id,
@@ -69,6 +76,7 @@ class AgentRun:
                 seq=self._seq,
                 event_type=event_type,
                 payload=payload,
+                routing_version=ROUTING_VERSION,
                 cost_usd=self.usage.usd,
             )
         )
@@ -88,6 +96,28 @@ class AgentRun:
         self.usage.tokens += result.tokens_used
         self.usage.usd += result.usd_used
 
+    def _run_step(self, state: RunState, step: Step, context: Any) -> StepResult:
+        """Run one step with retry-on-exception. Exhausted retries → FAILED
+        (terminal, ledgered) and the exception propagates to the caller."""
+        attempts = 0
+        while True:
+            try:
+                return step(context)
+            except Exception as exc:
+                attempts += 1
+                self._append(
+                    "step_error",
+                    {
+                        "state": state.value,
+                        "error_type": type(exc).__name__,
+                        "attempt": attempts,
+                        "retries_left": max(0, self.budget.max_retries - attempts),
+                    },
+                )
+                if attempts > self.budget.max_retries:
+                    self._transition(RunState.FAILED, {"error_type": type(exc).__name__})
+                    raise
+
     def execute(self, gather: Step, decide: Step, act: Step, initial: Any = None) -> Any:
         """Run the loop to a terminal state. Returns the last act output."""
         context: Any = initial
@@ -99,7 +129,7 @@ class AgentRun:
                 (RunState.ACTING, act),
             ):
                 self._transition(state)
-                result = step(context)
+                result = self._run_step(state, step, context)
                 self._consume(result)
                 context = result.output
                 if state is RunState.ACTING:

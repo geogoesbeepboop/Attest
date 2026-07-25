@@ -8,19 +8,6 @@ on:
 jobs:
   gate:
     runs-on: ubuntu-latest
-    services:
-      db:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_USER: attest
-          POSTGRES_PASSWORD: attest
-          POSTGRES_DB: attest
-        ports: ["5434:5432"]
-        options: >-
-          --health-cmd "pg_isready -U attest -d attest"
-          --health-interval 2s --health-timeout 2s --health-retries 30
-    env:
-      ATTEST_DATABASE_URL: postgresql+psycopg://attest:attest@localhost:5434/attest
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
@@ -36,24 +23,18 @@ jobs:
         run: uv sync --frozen
       - name: web deps
         run: pnpm install --frozen-lockfile
-      - name: api lint
-        working-directory: apps/api
-        run: uv run ruff check .
-      - name: api types (strict)
-        working-directory: apps/api
-        run: uv run mypy
-      - name: migrations
-        working-directory: apps/api
-        run: uv run alembic upgrade head
-      - name: api tests (incl. db)
-        working-directory: apps/api
-        run: uv run pytest -q
-      - name: contract drift
-        run: pnpm --silent contracts:check
-      - name: web typecheck
-        run: pnpm --silent web:typecheck
-      - name: web build
-        run: pnpm --silent web:build
+      # One definition of green: CI runs the same gate developers run.
+      - name: gate
+        run: ./gate.sh
+      - name: planted contract drift must be caught
+        run: |
+          cp packages/contracts/src/schema.d.ts /tmp/schema.bak
+          echo "// planted-drift" >> packages/contracts/src/schema.d.ts
+          if pnpm --silent contracts:check; then
+            echo "drift gate failed to catch a planted mutation" >&2; exit 1
+          fi
+          mv /tmp/schema.bak packages/contracts/src/schema.d.ts
+          pnpm --silent contracts:check
 
   evals:
     runs-on: ubuntu-latest
@@ -77,7 +58,7 @@ jobs:
                     "secret is missing. Sealed absence must be loud.", file=sys.stderr)
               sys.exit(1)
           EOF
-      - name: upload two-band report
+      - name: upload two-band report (sealed rows redacted by the runner)
         uses: actions/upload-artifact@v4
         with:
           name: two-band-report

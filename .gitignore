@@ -5,3 +5,4 @@ __pycache__/
 apps/api/evals/report.json
 node_modules/
 .next/
+*.tsbuildinfo

@@ -60,7 +60,8 @@ Tier 1) only when **all four** hold:
 2. **Reversibility** — a tested compensating-action path exists.
 3. **Bounded blast radius** — per-action mandate caps configured in Warrant.
 4. **Governance** — a human in the controller role signs the expanded mandate in
-   Warrant, and the mandate change is itself receipted on the chain.
+   Warrant, and the mandate change is itself receipted (warrant.mandates row +
+   signed receipt).
 
 **Demotion is automatic and fail-closed:** a drift alarm or gate regression
 re-raises the confidence bar immediately, no approval required.
@@ -106,3 +107,4 @@ Flightdeck dashboard (audit n per task type per period) rather than hidden.
 | Flux | Full narrative generation (span-verified) | — | Sign-off on the close | — (already at ceiling by design) |
 | Policy | Retrieval + evidence assembly | Violation flags | External referral | Auto-flag for recurrent, previously-confirmed patterns |
 | Scout / Ask | Routing + answering (span-verified) | — | — | — |
+| Close Copilot (Phase 3) | — | Next-action proposals, evidence-pack drafts | Executing any proposed action (humans act through each action's own gate); close sign-off | Ranking prominence only, at boundary defaults |

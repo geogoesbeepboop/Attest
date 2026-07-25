@@ -1,6 +1,6 @@
 from collections.abc import AsyncIterator
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from pydantic import BaseModel
 from sse_starlette.sse import EventSourceResponse
 
@@ -63,9 +63,17 @@ def events_schema() -> Envelope:
 
 
 @app.get("/v1/events/stream")
-async def events_stream() -> EventSourceResponse:
+async def events_stream(request: Request) -> EventSourceResponse:
+    # Last-Event-ID makes reconnects lossless: the browser sends the last SSE
+    # id it saw and the cursor resumes after it.
+    last_id = request.headers.get("last-event-id")
+    start_after = int(last_id) if last_id and last_id.isdigit() else None
+
     async def gen() -> AsyncIterator[dict[str, str]]:
-        async for env in stream_envelopes():
-            yield {"event": env.type, "data": env.model_dump_json()}
+        async for item in stream_envelopes(start_after):
+            out = {"event": item.envelope.type, "data": item.envelope.model_dump_json()}
+            if item.id is not None:
+                out["id"] = str(item.id)
+            yield out
 
     return EventSourceResponse(gen())

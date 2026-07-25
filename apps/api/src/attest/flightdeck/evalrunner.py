@@ -17,6 +17,7 @@ eval_runs rows arrives with live agent suites.
 """
 
 import argparse
+import hashlib
 import json
 import os
 import platform
@@ -40,6 +41,23 @@ class CaseResult:
     passed: bool
     score: float
     detail: str = ""
+    sealed: bool = False
+
+    def redacted(self) -> dict[str, Any]:
+        """Report row. Sealed cases leak nothing recoverable: hashed id, no
+        expected/actual detail — the report is uploaded as a CI artifact and
+        readable without ever decrypting holdouts/ (see holdouts/README.md)."""
+        if not self.sealed:
+            return self.__dict__
+        return {
+            "case_id": "sealed:" + hashlib.sha256(self.case_id.encode()).hexdigest()[:8],
+            "suite": self.suite,
+            "band": self.band,
+            "passed": self.passed,
+            "score": self.score,
+            "detail": "",
+            "sealed": True,
+        }
 
 
 @dataclass
@@ -77,7 +95,7 @@ class Report:
                     ),
                 },
             },
-            "cases": [r.__dict__ for r in self.results],
+            "cases": [r.redacted() for r in self.results],
         }
 
 
@@ -101,7 +119,7 @@ GRADERS = {
 }
 
 
-def run_suite(doc: dict[str, Any], report: Report) -> None:
+def run_suite(doc: dict[str, Any], report: Report, sealed: bool = False) -> None:
     suite, band = doc["suite"], doc["band"]
     report.dataset_versions[suite] = str(doc["dataset_version"])
     for case in doc["cases"]:
@@ -110,11 +128,38 @@ def run_suite(doc: dict[str, Any], report: Report) -> None:
             passed, score, detail = grader(case)
         except Exception as exc:  # a broken case is a failed case, loudly
             passed, score, detail = False, 0.0, f"grader error: {exc}"
-        report.results.append(CaseResult(case["id"], suite, band, passed, score, detail))
+        report.results.append(CaseResult(case["id"], suite, band, passed, score, detail, sealed))
+
+
+def check_manifest(manifest_path: Path, report: Report) -> list[str]:
+    """The anti-vacuous-green gate: the committed manifest says which suites
+    MUST exist and how many guarantee cases there are at minimum. A renamed
+    file, bad glob, or empty band fails loudly instead of scoring 100%."""
+    if not manifest_path.is_file():
+        return [f"manifest missing: {manifest_path} — refusing to score without one"]
+    manifest = yaml.safe_load(manifest_path.read_text())
+    problems: list[str] = []
+    ran = {r.suite: r.band for r in report.results}
+    for suite, band in manifest["expected_suites"].items():
+        if suite not in ran:
+            problems.append(f"expected suite absent: {suite}")
+        elif ran[suite] != band:
+            problems.append(f"suite {suite} band {ran[suite]!r} != manifest {band!r}")
+    n_guarantee = len(report.band("guarantee"))
+    if n_guarantee < int(manifest["min_guarantee_cases"]):
+        problems.append(
+            f"guarantee band has {n_guarantee} case(s) < manifest minimum "
+            f"{manifest['min_guarantee_cases']} — vacuous 100% is not green"
+        )
+    return problems
 
 
 def load_plain_suites(cases_dir: Path) -> list[dict[str, Any]]:
-    return [yaml.safe_load(p.read_text()) for p in sorted(cases_dir.glob("*.yaml"))]
+    return [
+        yaml.safe_load(p.read_text())
+        for p in sorted(cases_dir.glob("*.yaml"))
+        if p.name != "manifest.yaml"
+    ]
 
 
 def load_sealed_suites(holdouts_dir: Path, key_env: str) -> list[dict[str, Any]] | None:
@@ -138,6 +183,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--holdouts", type=Path, default=Path("../../holdouts"))
     ap.add_argument("--key-env", default="ATTEST_HOLDOUT_KEY")
     ap.add_argument("--report", type=Path, default=Path("evals/report.json"))
+    ap.add_argument("--manifest", type=Path, default=Path("evals/cases/manifest.yaml"))
     args = ap.parse_args(argv)
 
     report = Report()
@@ -150,7 +196,9 @@ def main(argv: list[str] | None = None) -> int:
     else:
         report.sealed_included = True
         for doc in sealed:
-            run_suite(doc, report)
+            run_suite(doc, report, sealed=True)
+
+    problems = check_manifest(args.manifest, report)
 
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(report.to_dict(), indent=2))
@@ -162,8 +210,13 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Band 2 (judgment):  n={j['total']} mean={mean}  [reported, climbs]")
     for r in report.results:
         if not r.passed:
-            print(f"  FAIL {r.band}/{r.suite}/{r.case_id}: {r.detail}")
+            row = r.redacted()
+            print(f"  FAIL {r.band}/{r.suite}/{row['case_id']}: {row['detail']}")
 
+    if problems:
+        for prob in problems:
+            print(f"MANIFEST: {prob}", file=sys.stderr)
+        return 1
     if report.guarantee_pct() < 100.0:
         print("BAND 1 REGRESSION — blocking.", file=sys.stderr)
         return 1

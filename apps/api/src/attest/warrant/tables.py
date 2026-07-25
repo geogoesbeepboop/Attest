@@ -1,4 +1,4 @@
-from sqlalchemy import BigInteger, Boolean, Column, DateTime, Table, Text, func
+from sqlalchemy import BigInteger, Boolean, Column, DateTime, Integer, Table, Text, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 
 from attest.metadata import metadata
@@ -19,7 +19,9 @@ mandates = Table(
     schema="warrant",
 )
 
-# Every ToolBroker dispatch — allowed or denied — leaves exactly one receipt.
+# Every ToolBroker dispatch — allowed, denied, or unknown-tool — leaves exactly
+# one receipt. Per-run hash chain: (seq, prev_signature) are inside the signed
+# payload, so deletion/reordering within a run breaks verify_chain.
 receipts = Table(
     "receipts",
     metadata,
@@ -31,6 +33,8 @@ receipts = Table(
     Column("allowed", Boolean, nullable=False),
     Column("reason", Text, nullable=False),
     Column("args_digest", Text, nullable=False),
+    Column("seq", Integer, nullable=False),
+    Column("prev_signature", Text),
     Column("signature", Text, nullable=False),
     Column("meta", JSONB, nullable=False, default=dict),
     Column("created_at", DateTime(timezone=True), server_default=func.now(), nullable=False),
