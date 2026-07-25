@@ -158,9 +158,21 @@ def linkage(agency_code, budget_rows, spend_rows):
         cat = norm(row.get("expense_category"))
         if cat and (cat in object_names or cat in class_names):
             linked_cat += amt
+    # Expense flux is only honest against expense-side spending; capital spend
+    # maps to the capital plan by design, not the expense budget (confirmed by
+    # the 2026-07-25 run: Parks capital contracts $597.8M at 0.0% linkage vs
+    # payroll 99.5% / contracts 97.2%). Verdict therefore uses expense-side
+    # coverage; whole-agency coverage stays reported for the audit page.
+    EXPENSE_EXCLUDE = {"CAPITAL CONTRACTS", "TRUST & AGENCY"}
+    exp_linked = sum(lk for sc, (lk, tot) in by_category.items()
+                     if sc not in EXPENSE_EXCLUDE)
+    exp_total = sum(tot for sc, (lk, tot) in by_category.items()
+                    if sc not in EXPENSE_EXCLUDE)
     return {
         "total_dollars": total,
         "budget_code_coverage": linked_bc / total if total else 0.0,
+        "expense_side_coverage": exp_linked / exp_total if exp_total else 0.0,
+        "expense_side_dollars": exp_total,
         "category_name_coverage": linked_cat / total if total else 0.0,
         "n_spend_rows": len(spend_rows),
         "n_budget_lines": sum(1 for r in budget_rows
@@ -215,12 +227,15 @@ def main():
             report.append(f"Fields returned by Spending API: "
                           f"{sorted(spend_rows[0].keys())}")
         link = linkage(code, budget_rows, spend_rows)
-        best = max(link["budget_code_coverage"], link["category_name_coverage"])
+        best = link["expense_side_coverage"]
         report.append(f"Spend rows: {link['n_spend_rows']}; "
                       f"budget lines: {link['n_budget_lines']}; "
                       f"total ${link['total_dollars']:,.0f}")
-        report.append(f"Coverage at agency x budget_code: "
+        report.append(f"Coverage at agency x budget_code (all spend): "
                       f"{link['budget_code_coverage']:.1%}")
+        report.append(f"EXPENSE-SIDE coverage (verdict grain; excludes capital "
+                      f"and trust categories): {link['expense_side_coverage']:.1%} "
+                      f"of ${link['expense_side_dollars']:,.0f}")
         report.append(f"Coverage at agency x expense-category name: "
                       f"{link['category_name_coverage']:.1%}")
         report.append("Coverage by spending category (tests the capital-vs-"

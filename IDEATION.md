@@ -18,8 +18,12 @@ that the system cannot trace.
 
 ## 0. Status & decisions (updated 2026-07-25)
 
-**KILL TEST: PASSED (2026-07-25, run by George; verbatim output in
-`phase0/kill_test_report.md`). Contingency cleared — the build is on.** What the
+**KILL TEST: PASSED — and CLOSED by run 2 (2026-07-25, both runs by George; verbatim
+output in `phase0/kill_test_report.md`).** The per-category breakdown confirmed the
+capital-vs-expense hypothesis exactly: Parks' gap is $597.8M of capital contracts at
+0.0% linkage (they map to the capital plan by design); expense-side coverage is ~98.9%
+(Parks) and ~99.8% (NYPD). Expense flux scopes to expense-side spending categories;
+capital is surfaced explicitly on the audit page, never silently dropped. What the
 numbers decided, per the pre-committed rules:
 
 1. **The join mechanism is proven.** NYPD (056): 97.4% of $7.13B in FY2026 spend links
@@ -45,22 +49,46 @@ Remaining Phase-0 work: re-run the per-category breakdown to confirm the Parks
 hypothesis, extend to 3–5 more agencies (mix of expense-heavy and capital-heavy),
 then freeze the data contracts + fact-store schema.
 
-**Why this product compounds with model progress instead of being obsoleted by it**
-(George's question, answered for the record): (a) *it consumes models rather than
-competing with them* — agents cite, never compute; the model is a swappable component
-behind the fact store, and Flightdeck's eval gates are literally the machinery for
-adopting each new model fast and safely (the demo's gate scene IS a model upgrade);
-(b) *the residual grows in our favor* — deterministic cascades handle what they can and
-agents only touch the residual, so each capability jump expands what the residual
-automation can absorb and drops COGS via routing; (c) *the judgment flywheel is ours* —
-every Exception Queue approval accumulates as labeled, domain-specific ground truth
-that no frontier model ships with; (d) *the binding constraint is institutional, not
-capability* — a CFO/auditor cannot act on unproven output no matter how smart the
-model; receipts are a structural requirement (SOX, examiners), and more-capable models
-generating more plausible output raise the premium on proof; (e) *the ledgers are the
-system of record* — receipts, evidence packs, findings, approvals are stateful and
-accumulate; models are stateless and interchangeable. The product is long model
-progress: better models make it cheaper and wider, and make its proof layer scarcer.
+**Why this product compounds with model progress — the mechanism (sharpened per
+George's pushback: "will evals show the model getting more right, or flat performance
+at lower cost? what is truly at the crux?").** The honest answer is *both, in
+different places, by design* — and the crux is a third number entirely.
+
+- **Band 1 — guarantee-bound tasks: evals flat at ceiling forever, costs fall.**
+  Span-binding, arithmetic correctness, citation validity are enforced by the
+  verifier, not the model — a figure either binds to the fact store or is rejected.
+  These evals pin at 100% by construction and a better model cannot move them. What
+  it moves: violations per draft, retries, tokens per accepted memo, cost per case.
+  "Same score, N× cheaper" is the expected — and correct — result here, because the
+  guarantee never belonged to the model. Visible in Flightdeck's cost ledger and the
+  Clearing margin join.
+- **Band 2 — judgment-bound tasks: evals genuinely climb.** Hard-pair entity
+  adjudication, break classification on ambiguous reconciliations, materiality and
+  driver selection, policy-flag precision, routing on vague asks — scored against
+  human-adjudicated ground truth with real headroom. Better models score higher.
+- **The crux: the escalation rate at a fixed error budget.** The pipeline is
+  deterministic cascade → model → human queue, and the human queue is the expensive
+  end. Evals plus Warrant thresholds define an error budget — how much residual risk
+  is tolerated before a human must look. When Band-2 accuracy climbs, more items
+  clear that bar without escalation. **The one number that falls with every model
+  generation is the human-escalation rate**, and it converts directly into scope:
+  finer flux grains, more reconciliations, more tenants per reviewer, lower price
+  per analysis. Models raise the ceiling of what *could* be automated; the product
+  owns the floor that decides what *may* be automated — and sells the closing of
+  the gap.
+- **Why that isn't competing with the model:** what "right" means here is defined by
+  our yardstick — golden datasets, sealed holdouts, accumulated human adjudications —
+  and the threshold at which an agent may act without a human is a governance
+  decision embedded in Warrant, signed off by a controller. A new frontier model
+  arrives knowing neither NYC's break taxonomy nor anyone's error budget; it must be
+  measured by us to be usable here. That makes each release an input we price
+  (through the gate, into the routing table) rather than a rival. Secondary effect:
+  better frontier models are better distillation teachers, so high-volume bands get
+  cheaper again.
+- **Eval-design consequence (binding on the eval-layer round):** report saturating
+  guarantees separately from climbing judgment metrics, or the dashboard lies in
+  both directions. Headline KPIs: escalation rate at fixed error budget, cost per
+  accepted case, value surfaced per period (Findings Ledger).
 
 **DECIDED: build the Attest Stack** — Attest as the workload core, wrapped in three named
 layers carried from ideation Rounds 2–4: **Warrant** (deny-by-default permission gateway,
