@@ -45,9 +45,12 @@ numbers decided, per the pre-committed rules:
    itself is a portfolio artifact: documented negative result, decided by data in
    week zero instead of discovered in week six.
 
-Remaining Phase-0 work: re-run the per-category breakdown to confirm the Parks
-hypothesis, extend to 3–5 more agencies (mix of expense-heavy and capital-heavy),
-then freeze the data contracts + fact-store schema.
+Remaining Phase-0 work: optionally extend the audit to 3–5 more agencies, then
+freeze the data contracts + fact-store schema. The floor on agent autonomy —
+what may act alone, what only proposes, what is never automated, and the
+four-part promotion mechanism that moves tasks between tiers — is specified in
+`AUTOMATION_BOUNDARY.md` and is binding on Warrant policy design and the
+eval-layer round.
 
 **Why this product compounds with model progress — the mechanism (sharpened per
 George's pushback: "will evals show the model getting more right, or flat performance
