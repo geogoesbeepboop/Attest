@@ -1,0 +1,177 @@
+# Attest Groundwork — Architecture (product + agents) & Eval Layer
+
+*Approved 2026-07-24 after four decision rounds (George + Claude). Living document:
+update in-diff when implementation teaches us something. Companion: the 7 anatomy
+cards in `docs/agents/`, the boundary parameters in `AUTOMATION_BOUNDARY.md`.*
+
+**Outcome:** The Attest repo goes from docs-only to a wired build monorepo: this spec,
+7 agent anatomy cards, AUTOMATION_BOUNDARY.md updated with concrete promotion numbers,
+CLAUDE.md rewritten for the build era, and a walking-skeleton monorepo (FastAPI + Next +
+contracts codegen + Postgres schemas + agent harness + Flightdeck runner +
+gate.sh/evals.sh/CI) green end-to-end with zero product features.
+
+**Non-goals:** No data ingest, no fact-store population, no working agents, no product
+UI beyond a skeleton page proving the SSE reducer, no deployment (hosting layout is
+decided and recorded; executing it is Phase 1).
+
+**Acceptance evidence:** `./gate.sh` green; `./evals.sh` produces a two-band report from
+planted sample cases; CI proves the sealed-holdout decrypt path and a planted
+contract-drift failure; a planted ToolBroker-bypass test fails as designed (L0 verifier
+proof); all 7 anatomy cards answer all 12 questions (no blanks); fresh-session test — a
+new Claude session can answer the twelve questions for any agent from the repo alone.
+
+---
+
+## Context
+
+This executes HANDOFF.md next-step #1: the pre-seeded "eval layer + architecture deep
+dive" planning round. Phase 0 is passed and closed; this round turns the locked
+doctrines (value thesis, two-band reporting, automation boundary) into buildable
+architecture and sets the numbers the boundary document left open. The agent-anatomy
+reference (`~/dev/agentic-harness/docs/AGENT_ANATOMY.md`) is the design frame: its
+twelve questions become per-agent cards; its three verification surfaces map to repo CI
+(build gate), Flightdeck (behavior eval), and Warrant (runtime action gate).
+
+## Target architecture
+
+```mermaid
+flowchart TB
+    subgraph WEB["apps/web — Next 16 / React 19 / TS strict (Vercel)"]
+        UI["Close Board · Ledger · Flux · EQ · Findings · Ask"]
+        RED["SSE reducer (versioned event envelope)"]
+    end
+
+    subgraph API["apps/api — FastAPI modular monolith (Fly/Railway)"]
+        ROUTES["Typed routes (Pydantic response_model)"]
+        SSE["SSE endpoint ← Postgres outbox"]
+        subgraph AGENTS["agents/ — thin custom loops"]
+            HARNESS["Harness: gather→decide→act state machine,\nmax-turns, budgets, escalation states"]
+            FLEET["Extraction · EntityRes · Recon · Flux · Policy\nScout (consumer) · Close Copilot (consumer, P3)"]
+        end
+        BROKER["ToolBroker — single dispatch chokepoint"]
+        subgraph PKGS["internal packages, hard interfaces"]
+            CORE["core: fact store, span verifier, contracts"]
+            WARRANT["warrant: deny-by-default policy,\nmandates, receipts"]
+            FD["flightdeck: run ledger, eval runner,\ndrift, COGS"]
+            CLR["clearing: metering, double-entry billing"]
+        end
+    end
+
+    subgraph PG["Postgres (single engine, schema per layer)"]
+        S1["staging · facts · labels · run_ledger\nwarrant · flightdeck · clearing"]
+    end
+
+    UI --> ROUTES
+    SSE --> RED
+    FLEET --> HARNESS --> BROKER
+    BROKER -->|"policy check + signed receipt"| WARRANT
+    BROKER --> CORE
+    HARNESS -->|"append-only"| FD
+    PKGS --> PG
+
+    subgraph CI["GitHub Actions"]
+        GATE["gate.sh: lint · types · fast tests ·\ncontract-drift check"]
+        EVALS["evals.sh: two-band report ·\nage holdout decrypt (CI-only key)"]
+    end
+```
+
+Codegen seam: FastAPI OpenAPI → `packages/contracts` generated TS client; gate fails on
+drift (planted failure test proves it).
+
+## Decisions ledger (this round, 2026-07-24 — mirrored in IDEATION.md §0)
+
+| # | Decision | Rationale |
+|---|---|---|
+| 1 | Modular monolith; Warrant/Flightdeck/Clearing = internal packages, hard interfaces, separate PG schemas | Four-trail separation honest at schema level without distributed-systems cosplay |
+| 2 | Backend: FastAPI/Pydantic; frontend Next 16/React 19/TS strict; OpenAPI→TS codegen with CI drift gate | Mirrors target-company environment (Python API under dense React app); data-contract story becomes a visible artifact; AI-infra half is Python-native |
+| 3 | Agent substrate: thin custom loop on the Anthropic API, forced tool/structured-output schemas | Loop, max-turns, retries, escalation states are our deterministic code; run ledger written natively (anatomy Q4 owned) |
+| 4 | Consumer fleet: Scout + **Close Copilot** (new, ships Phase 3, propose-only, scopes reserved from Phase 1) | Copilot's value needs exceptions + close-state to exist; reserve event/Warrant scopes now |
+| 5 | Storage: Postgres only, single engine, SQL transforms in-database | One consistency story for an auditability product; scale fits comfortably |
+| 6 | Build lives in this repo as monorepo | Decision trail stays attached to the code it justified — on-thesis provenance |
+| 7 | Promotion defaults: **N=200 adjudications, precision ≥98%, M=3 consecutive gates** + per-task override table (e.g. ER auto-merge 99%/N=500; recon windowed auto-clear at defaults) | Blast radius sets overrides; defaults set the floor; achievable at demo label volumes |
+| 8 | Error budget: **≤0.5%** of auto-accepted decisions per task type per period found wrong, measured via mandatory 5–10% sampled human audit + downstream detection; breach → automatic fail-closed demotion + Flightdeck postmortem | Tight enough to be credible, measurable at demo volumes |
+| 9 | Holdouts encrypted in-repo (age format via pyrage; decrypt key only in CI) | Coding agents physically cannot read holdout cases; versioned with code. (Adjusted from "sops" at build time: no sops/age binaries on the dev host; pyrage is a uv dev-dependency producing standard age files — hermetic, CI-portable, age-CLI-compatible.) |
+| 10 | Hosting: full corpus on Fly/Railway (API + PG co-located, ~$5–15/mo), web on Vercel free | "All of NYC, live" headline; George accepted a few dollars |
+| 11 | Doctrine: **no persistent agent memory** — durable state = fact store + label store + run ledger only | Kills memory poisoning as a class; anatomy Q6 answered uniformly |
+| 12 | Doctrine: **hostile-data posture** — every ingested string (vendor names, PDF text, memos) is attacker-writable; narrative spans sanitized/rate-limited/visually distinct; injection cases planted in every golden set | "Anyone who invoices NYC controls a string in your prompt" |
+| 13 | Eval harness: custom pytest-based runner; versioned case files; deterministic graders first; two-band report artifact | Two-band split + promotion-gate logic too nonstandard for OSS frameworks; Flightdeck is itself a portfolio surface |
+| 14 | Warrant enforcement = ToolBroker code chokepoint + signed receipts; L0 planted-bypass tests; anatomy cards state plainly it is a code boundary, not a process boundary | Honest monolith story |
+| 15 | Events: run-ledger outbox → single SSE endpoint, versioned envelope (`type`, `schema_version`, `run_id`, payload) | UI reducer is first consumer of the public event schema |
+| 16 | Model routing table config-versioned in Flightdeck (small = adjudication/routing; frontier = synthesis); per-run budgets (tokens/spend/wall-clock/retries) declared in anatomy cards, enforced by harness, breach → escalation state | Anatomy Q3 + Q9 answerable per run |
+
+## Deliverables & steps
+
+### 1. Documents (commit first — spec travels with the diff)
+- `docs/specs/2026-07-groundwork-architecture.md` — this document.
+- `IDEATION.md §0` — this round's decisions appended with date.
+- `AUTOMATION_BOUNDARY.md` — open parameters filled: N/M/threshold defaults, per-task
+  override table, operational error-budget definition.
+- `docs/agents/<name>.md` × 7 — twelve-question anatomy cards for extraction,
+  entity-resolution, reconciliation, flux, policy, scout, close-copilot. Each card
+  carries: Warrant scopes, budgets (Q9), boundary tier per action, golden-set + holdout
+  plan, escalation states. No blanks — a blank is an assigned design hole with an owner
+  note.
+- `CLAUDE.md` rewrite — build-era repo map, invariants, gate/eval commands, read order.
+
+### 2. Monorepo scaffold
+```
+apps/api/           FastAPI, uv, src layout (house conventions)
+  src/attest/       core/ (facts, contracts, span verifier stub)
+                    warrant/  flightdeck/  clearing/   (packages, hard interfaces)
+                    agents/harness/ (loop state machine, ToolBroker, ledger writer)
+                    events/ (envelope schema, outbox, SSE route)
+apps/web/           Next 16 / React 19 / TS strict, skeleton page + SSE reducer
+packages/contracts/ generated TS client (openapi-typescript) + drift check
+infra/              docker-compose (Postgres)
+holdouts/           encrypted eval holdouts (age format; CI-only key)
+docs/               specs/, agents/, adr/  (+ existing IDEATION/HANDOFF/phase0)
+```
+- Postgres schemas migrated from the start: `staging`, `facts`, `labels`, `run_ledger`,
+  `warrant`, `flightdeck`, `clearing`. Alembic for migrations.
+- Fact table shape per IDEATION §4.1 (`id, value, grain, formula, derived_from[],
+  source_rows, source_system, as_of`) — schema only, no population.
+
+### 3. Agent harness skeleton (library + L0 tests, no live agents)
+- Thin loop: explicit state machine (gather → decide → act), `max_turns`, budget
+  ceilings, typed escalation states enum; every transition appends to `run_ledger`.
+- ToolBroker: the only dispatch path; consults Warrant policy (deny-by-default), emits
+  signed receipt rows. **L0 planted-failure test:** an agent attempting a tool not in
+  its mandate must be denied and receipted; a bypass of the broker must be caught by
+  the architecture test (import-linting the boundary).
+- Span-binding emitter stub: `⟦fact:id⟧value⟦/fact⟧` protocol types + verifier
+  interface (real verification lands Phase 2).
+
+### 4. Flightdeck runner skeleton
+- pytest-based eval runner; case files versioned YAML with case-id scheme (holdout =
+  sealed id-prefix, encrypted).
+- Two-band report artifact: Band 1 (saturating guarantees — pinned, regression
+  **blocks** merge), Band 2 (climbing judgment — trends, drift quarantines a route).
+  Emitted by `evals.sh`, uploaded from CI.
+- Planted sample cases (one per band) prove the mechanics before any real agent exists.
+
+### 5. Gates & CI
+- `gate.sh`: ruff + mypy + pytest(fast) + contract-drift check + web lint/types/build.
+- `evals.sh`: eval runner + two-band report; holdout decrypt only when CI key present
+  (locally: golden set only, prints "holdout sealed — skipped", never silently green).
+- GitHub Actions: gate blocks merge; evals job runs both bands; planted failures
+  verified once, then kept as tests documenting the verifier works.
+
+## Verification (end-to-end)
+1. `docker compose up -d db && ./gate.sh` — green on fresh clone.
+2. `./evals.sh` — emits two-band report from planted cases; without CI key, prints
+   "holdout sealed — skipped".
+3. Planted contract drift (edit a Pydantic model, skip regen) → gate fails; regen →
+   green.
+4. Planted broker bypass test → denied + receipt row present in `warrant` schema.
+5. Fresh-context check: adversarial critic subagent reads only the diff + spec and
+   attempts to answer all twelve anatomy questions for two agents from repo contents
+   alone; verdict goes in the evidence packet.
+
+## Proposed next contract (Phase 1)
+**Outcome:** FY2024–26 checkbook + budget + actuals for full corpus ingested through
+versioned data contracts into the fact store; Ledger (virtualized grid) and Flux View
+(derivation-tree hovers) live over real facts; deployed to Fly/Railway + Vercel.
+**Non-goals:** no agents, no Exception Queue, no Ask.
+**Acceptance:** contract violations quarantine + surface amber; rollup facts reconcile
+against published Expense Actuals; demo URL serves the Parks capital-vs-expense story
+from the kill test.

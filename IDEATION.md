@@ -16,7 +16,39 @@ that the system cannot trace.
 
 ---
 
-## 0. Status & decisions (updated 2026-07-25)
+## 0. Status & decisions (updated 2026-07-24, groundwork round)
+
+**GROUNDWORK ROUND CLOSED (2026-07-24).** The eval-layer + architecture planning round
+(HANDOFF next-step #1) ran as four decision rounds; full rationale and Mermaid in
+`docs/specs/2026-07-groundwork-architecture.md` (the binding spec). Decisions, dated
+2026-07-24:
+
+1. **Modular monolith** — Warrant/Flightdeck/Clearing are internal packages with hard
+   interfaces and separate Postgres schemas; no premature services.
+2. **Stack: FastAPI/Pydantic + Next 16/React 19/TS strict**, coupled by OpenAPI→TS
+   codegen with a CI drift gate (the §7 deferred decision, now closed).
+3. **Agent substrate: thin custom loop** on the Anthropic API — the loop state machine,
+   budgets, and escalation states are our deterministic code, writing the run ledger
+   natively. No agent framework.
+4. **Close Copilot added** as second consumer-facing agent (propose-only, ships Phase 3,
+   Warrant scopes + event schema reserved from Phase 1). Fleet = 7 agents.
+5. **Postgres only** — single engine, schema per layer, SQL transforms in-database.
+6. **Build lives in this repo** as a monorepo; decision trail stays with the code.
+7. **Promotion numbers set** (AUTOMATION_BOUNDARY.md now binding): N=200 adjudications,
+   precision ≥98%, M=3 consecutive gates; per-task overrides scale with blast radius.
+8. **Error budget: ≤0.5%** of auto-accepted decisions per task type per period, measured
+   by the 5–10% sampled human audit; breach → automatic fail-closed demotion.
+9. **Holdouts encrypted in-repo** (age via pyrage), decrypt key CI-only.
+10. **Doctrines locked:** *no persistent agent memory* (durable state = fact store +
+    labels + run ledger only) and *hostile-data posture* (every ingested string is
+    attacker-writable; injection cases planted in every golden set).
+11. **Eval harness: custom pytest-based** two-band runner (Flightdeck is a portfolio
+    surface, not a framework fight).
+12. **Hosting:** full corpus on Fly/Railway (~$5–15/mo) + Vercel free for web.
+
+---
+
+## 0.1 Status & decisions (updated 2026-07-25)
 
 **KILL TEST: PASSED — and CLOSED by run 2 (2026-07-25, both runs by George; verbatim
 output in `phase0/kill_test_report.md`).** The per-category breakdown confirmed the

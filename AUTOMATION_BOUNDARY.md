@@ -53,7 +53,10 @@ Tier 1) only when **all four** hold:
 
 1. **Evidence** — ≥N accumulated human adjudications for the task type, and
    precision ≥ threshold on the sealed holdout across M consecutive eval gates
-   (no cherry-picked runs). N, M, thresholds set in the eval-layer round.
+   (no cherry-picked runs). **Defaults (set 2026-07-24, groundwork round):
+   N = 200, precision ≥ 98%, M = 3.** Per-task-type overrides scale with blast
+   radius (see table below); overrides may only be stricter than or equal to
+   the defaults for tasks whose failures are expensive to reverse.
 2. **Reversibility** — a tested compensating-action path exists.
 3. **Bounded blast radius** — per-action mandate caps configured in Warrant.
 4. **Governance** — a human in the controller role signs the expanded mandate in
@@ -65,6 +68,33 @@ re-raises the confidence bar immediately, no approval required.
 **The observable:** escalation rate at fixed error budget — the KPI that falls
 as models improve and evidence accumulates, converting model progress into
 scope without ever moving the floor by fiat.
+
+### Promotion parameters (binding as of 2026-07-24)
+
+| Task type | N (adjudications) | Precision | M (gates) | Why the override |
+|---|---|---|---|---|
+| Default (any task type) | 200 | ≥ 98% | 3 | Floor for everything not listed |
+| ER hard-pair auto-merge | 500 | ≥ 99% | 3 | Wrong merge corrupts downstream joins; expensive to reverse |
+| Recon windowed-amount auto-clear | 200 | ≥ 98% | 3 | Reversible via compensating entry — defaults suffice |
+| Extraction high-confidence cell auto-accept | 200 | ≥ 98% | 3 | Quarantine + contract checks bound the damage |
+| Policy auto-flag (recurrent confirmed patterns) | 500 | ≥ 99% | 3 | Accusation-shaped; false positives burn trust non-linearly |
+
+### The error budget, operationally (set 2026-07-24)
+
+**Budget: ≤ 0.5% of auto-accepted decisions per task type per period found wrong.**
+Measurement: the mandatory sampled human audit (5–10% of auto-accepts, uniform
+random within task type) plus any downstream detection (a later human reversal,
+a contract violation traced back, a drift alarm root-caused to an auto-accept).
+Breach of budget in any period → **automatic demotion** (bar re-raises to
+propose-only, fail-closed, no approval required) + a Flightdeck postmortem entry.
+Re-promotion requires meeting the full four-part mechanism again from current
+evidence. The trigger is the observed audit error rate exceeding the budget — which at
+demo volumes means **a single confirmed error in the audit sample demotes**
+(1 error in any sample under 200 is > 0.5%). That is deliberately fail-closed:
+small samples cannot *prove* the budget holds, so any observed error ends
+autonomy until evidence re-accumulates. Zero observed errors sustains the
+promotion; the residual uncertainty of a small clean sample is disclosed on the
+Flightdeck dashboard (audit n per task type per period) rather than hidden.
 
 ## Per-agent snapshot (today → possible future)
 
