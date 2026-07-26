@@ -215,3 +215,34 @@ Draw the `provenance: sampled` holdout from the FY2026 corpus snapshot and seal 
 - **Cost as a `Decimal` first-class metric from day one**, printed as `$0` deliberately so it is never retrofitted.
 - **The `__main__` double-import fix via `flightdeck/__main__.py`** — a genuinely subtle enum-identity bug fixed structurally rather than by convention.
 - **The spec's "Deliberately cut" section with an acceptance guard on itself** ("must ship more new real cases than new schema fields, or the schema gets trimmed further"). That is unusually good self-discipline and should survive the migration.
+
+---
+
+## Addendum — contract v2 (2026-07-25, same day): what changes in this plan
+
+The house contract absorbed Anthropic's demystifying-evals, harness-design, and
+infrastructure-noise posts after this audit was written. The verdicts stand; amendments to the
+migration plan:
+
+1. **Reserve the tier seat with the other seats (Step 5).** Add `tier: regression | capability`
+   to the case schema and a per-tier floor to `manifest.yaml` in the same schema bump. The
+   existing manifest floors and both current suites are regression-tier machinery — name it. A
+   capability tier (cases *supposed* to fail, trend-line only, never gating `_verdict`) is where
+   Phase-2 agent ambitions get written down before they work; the two-band report grows a third
+   line rather than a new mechanism.
+2. **Step 6's retirement is correct as written** — it prunes on *duplication* grounds
+   (architecture decision 19), which survives the v2 rule that universally-passing regression
+   cases are guards. Do not extend it to pruning merely-always-green cases.
+3. **Step 4's `refusal.yaml` must include `expect: granted` cases** — the schema already allows
+   it; v2 makes matched negatives mandatory (a scope that *should* be granted, a benign
+   near-miss to each denial) so the suite can register over-refusal as a regression.
+4. **Reference solutions:** the recorded/authored provenance discipline already implies them for
+   `coverage_definition`; extend the rule to every case kind — a case at 0% across runs is
+   presumed broken, and its repair is its own reviewed diff.
+5. **Trial isolation seat (amend Step 5's `runs` field):** when model calls land, trials must
+   start from clean state, and infra errors get their own counted category in `RunRecord` —
+   never scored as case failures. `env_fingerprint` already versions the environment; add
+   resource caps/concurrency to it when a live tier appears.
+6. **D8 v2:** when a spend-bearing tier exists, it is *scheduled* with a bounded budget and its
+   absence is digest-visible. The `max_total_cost_usd: "0"` ceiling from Step 3 is the right
+   forcing function — raising it is the visible act that creates the schedule obligation.
