@@ -1,46 +1,27 @@
-# Handoff — Attest (as of 2026-07-25, eval-infra round closed)
+# Handoff — Attest (parked 2026-09-19; last build work 2026-07-25)
 
 Resume from this file + `CLAUDE.md` (auto-read). The repo is a build monorepo;
 earlier state below the line still applies as history.
 
-## BLOCKING — needs George, cannot be done by a coding session
+## Status — PARKED (2026-09-19)
 
-**The sealed holdout must be re-sealed.** `holdouts/span_binding.holdout.age`
-was sealed under the pre-`signal` schema (`{suite, band, dataset_version,
-cases}`). This round made `signal` and `provenance` required under
-`extra="forbid"`, so it now fails validation. The decrypt key **is** a repo
-secret (set 2026-07-25T07:12), which means **CI will decrypt it and go red**
-while local `./evals.sh` stays green — the sealed band only ever runs in CI.
+Attest is in the backlog, not under active development. Review on 2026-09-19 found: no LLM call
+exists in the repo, 7 anatomy cards and 0 agent implementations, no ingest, nothing deployed;
+eval infrastructure is ~56% of the code with nothing yet to evaluate. The repo is healthy
+(76 tests pass, `./evals.sh` Band 1 10/10).
 
-A session cannot fix this: re-sealing requires reading the plaintext, which
-CLAUDE.md forbids. It was also deliberately not papered over with schema
-defaults — a holdout that quietly parses under assumed values is not a holdout.
+What is worth reusing: the span-binding verifier (`core/spans.py`), the provenance/signal eval
+layer (`flightdeck/evalschema.py`, `evalrunner.py`), the ToolBroker receipt chain. Plan of
+record: lift these ideas into short, timed Plan → Build → Review practice builds (one agent,
+one real model call through the verifier, deployed) rather than growing this repo.
 
-**The fix is three lines added to one YAML file, re-sealed.** Full copy-paste
-commands are in `docs/specs/2026-07-eval-infra-hardening.md` under "Known gap".
-In short: decrypt to `~/attest-holdout-tmp/` (outside the repo), add
+If resumed, the shortest path to a demo is: throttled + disk-cached ingest of one agency/one
+fiscal year → one Flux agent with a real model call emitting fact-bound spans → replace the
+`close_status` stub and the `<pre>` page → deploy. Do not write further methodology documents
+before that exists.
 
-```yaml
-signal: real
-provenance: authored
-no_corpus_reason: tests the span verifier on constructed strings; no dataset to pin
-```
-
-re-seal over `holdouts/span_binding.holdout.age`, delete the plaintext, then
-verify locally with the key in the environment — do not wait for CI:
-
-```
-ATTEST_HOLDOUT_KEY="$(cat ~/.config/attest/holdout.key)" ./evals.sh
-```
-
-`provenance: authored` is the honest value: `holdouts/README.md` records that
-this suite was hand-written in the session that built the sealing mechanism. Do
-not write `sampled` — that claims a defined draw from a corpus snapshot, which
-is what `AUTOMATION_BOUNDARY.md` measures promotion precision over, and none
-exists yet. `sampled` would also force a `corpus` block with no honest values.
-
-`tests/test_sealed_path.py` now drives the full sealed path against an ephemeral
-identity, so this class of break cannot ship silently again.
+**Resolved:** the holdout re-seal that this section used to flag as BLOCKING landed in
+`072c71c`; CI run `30169737184` on main is green with the sealed band included.
 
 ## Where things stand
 
